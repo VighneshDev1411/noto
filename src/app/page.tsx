@@ -1,13 +1,9 @@
-import { auth } from "@/lib/auth";
+import { getValidSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 
 export default async function Home() {
-  const session = await auth();
-
-  if (!session?.user?.id) {
-    redirect("/login");
-  }
+  const session = await getValidSession();
 
   const workspaces = await prisma.workspace.findMany({
     where: {

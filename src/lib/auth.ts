@@ -36,15 +36,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
+        token.email = user.email;
+        token.name = user.name;
+        return token;
       }
+
+      if (token.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id as string },
+        });
+
+        if (!dbUser) {
+          return { ...token, id: null };
+        }
+      }
+
       return token;
     },
-    session({ session, token }) {
-      if (session.user && token.id) {
+    async session({ session, token }) {
+      if (!token.id) {
+        session.user = undefined as unknown as typeof session.user;
+        return session;
+      }
+
+      if (session.user) {
         session.user.id = token.id as string;
+        session.user.email = token.email as string;
+        session.user.name = token.name as string | null;
       }
       return session;
     },

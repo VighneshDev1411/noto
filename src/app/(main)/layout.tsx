@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getValidSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { SidebarLayout } from "@/components/sidebar/SidebarLayout";
@@ -8,11 +8,7 @@ export default async function MainLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
-
-  if (!session?.user?.id) {
-    redirect("/login");
-  }
+  const session = await getValidSession();
 
   const memberships = await prisma.workspaceMember.findMany({
     where: { userId: session.user.id },

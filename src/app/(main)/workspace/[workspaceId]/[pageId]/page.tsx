@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getValidSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { PageEditor } from "@/components/editor/PageEditor";
@@ -8,12 +8,8 @@ export default async function PageView({
 }: {
   params: Promise<{ workspaceId: string; pageId: string }>;
 }) {
-  const session = await auth();
+  await getValidSession();
   const { workspaceId, pageId } = await params;
-
-  if (!session?.user?.id) {
-    redirect("/login");
-  }
 
   const page = await prisma.page.findUnique({
     where: { id: pageId },
@@ -23,15 +19,6 @@ export default async function PageView({
     redirect(`/workspace/${workspaceId}`);
   }
 
-  let parsedContent = null;
-  if (page.content) {
-    try {
-      parsedContent = JSON.parse(page.content);
-    } catch {
-      parsedContent = null;
-    }
-  }
-
   return (
     <PageEditor
       page={{
@@ -39,7 +26,7 @@ export default async function PageView({
         title: page.title,
         icon: page.icon,
         coverImage: page.coverImage,
-        content: parsedContent,
+        content: page.content,
         workspaceId: page.workspaceId,
       }}
     />

@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -28,12 +28,12 @@ model Account {
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String?
-  access_token      String?
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String?
+  id_token          String? @db.Text
   session_state     String?
   user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -83,7 +83,7 @@ model Page {
   title       String     @default("Untitled")
   icon        String?
   coverImage  String?
-  content     String?
+  content     Json?
   workspaceId String
   parentId    String?
   isArchived  Boolean    @default(false)
@@ -104,7 +104,7 @@ model Database {
   title       String             @default("Untitled Database")
   pageId      String
   defaultView String             @default("TABLE")
-  views       String?
+  views       Json?
   properties  DatabaseProperty[]
   rows        DatabaseRow[]
   page        Page               @relation(fields: [pageId], references: [id], onDelete: Cascade)
@@ -117,7 +117,7 @@ model DatabaseProperty {
   databaseId String
   name       String
   type       String
-  options    String?
+  options    Json?
   isTitle    Boolean  @default(false)
   sortOrder  Int      @default(0)
   database   Database @relation(fields: [databaseId], references: [id], onDelete: Cascade)
@@ -126,7 +126,7 @@ model DatabaseProperty {
 model DatabaseRow {
   id         String   @id @default(cuid())
   databaseId String
-  properties String   @default("{}")
+  properties Json     @default("{}")
   pageId     String?
   sortOrder  Float    @default(0)
   database   Database @relation(fields: [databaseId], references: [id], onDelete: Cascade)
@@ -148,7 +148,7 @@ model MeetingNote {
   durationSeconds  Int?
   language         String                    @default("en")
   calendarEventId  String?
-  manualNotes      String?
+  manualNotes      String?                   @db.Text
   audioStoragePath String?
   transcript       MeetingTranscriptSegment[]
   summary          MeetingSummary?
@@ -160,7 +160,7 @@ model MeetingTranscriptSegment {
   id         String      @id @default(cuid())
   meetingId  String
   speaker    String?
-  text       String
+  text       String      @db.Text
   startMs    Int
   endMs      Int
   confidence Float?
@@ -170,12 +170,12 @@ model MeetingTranscriptSegment {
 model MeetingSummary {
   id             String      @id @default(cuid())
   meetingId      String      @unique
-  overview       String
-  keyPoints      String
-  decisions      String
-  actionItems    String
-  nextSteps      String
-  rawSummaryJson String?
+  overview       String      @db.Text
+  keyPoints      Json
+  decisions      Json
+  actionItems    Json
+  nextSteps      Json
+  rawSummaryJson Json?
   meeting        MeetingNote @relation(fields: [meetingId], references: [id], onDelete: Cascade)
   createdAt      DateTime    @default(now())
 }

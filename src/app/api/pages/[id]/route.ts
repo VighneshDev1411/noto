@@ -1,3 +1,5 @@
+export const runtime = "nodejs";
+
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
@@ -87,13 +89,7 @@ export async function PATCH(
   const data: Record<string, unknown> = {};
   for (const field of allowedFields) {
     if (body[field] !== undefined) {
-      if (field === "content") {
-        data[field] = typeof body[field] === "string"
-          ? body[field]
-          : JSON.stringify(body[field]);
-      } else {
-        data[field] = body[field];
-      }
+      data[field] = body[field];
     }
   }
 
