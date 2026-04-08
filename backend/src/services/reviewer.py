@@ -1,0 +1,213 @@
+import time
+
+import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models.repository import Repository
+from src.models.review import Review, ReviewComment, ReviewJob
+from src.schemas.github import CreateReviewRequest, ReviewCommentRequest
+from src.schemas.review import ReviewFinding, ReviewResult
+from src.services.claude import ClaudeService
+from src.services.github import GitHubService
+from src.utils.diff_parser import DiffFile, FileStatus, find_position_for_line, parse_diff, should_skip_file
+
+logger = structlog.get_logger()
+
+MAX_DIFF_BYTES = 100_000
+MAX_FILES = 50
+
+
+def _chunk_diff_files(diff_files: list[DiffFile]) -> list[list[DiffFile]]:
+    chunks: list[list[DiffFile]] = []
+    current_chunk: list[DiffFile] = []
+    current_size = 0
+
+    for diff_file in diff_files:
+        file_size = sum(len(line.content) for hunk in diff_file.hunks for line in hunk.lines)
+        if current_size + file_size > MAX_DIFF_BYTES and current_chunk:
+            chunks.append(current_chunk)
+            current_chunk = [diff_file]
+            current_size = file_size
+        else:
+            current_chunk.append(diff_file)
+            current_size += file_size
+
+    if current_chunk:
+        chunks.append(current_chunk)
+
+    return chunks or [[]]
+
+
+def _map_finding_to_github_comment(finding: ReviewFinding, diff_files: list[DiffFile]) -> ReviewCommentRequest | None:
+    target = next((f for f in diff_files if f.path == finding.file_path), None)
+    if target is None:
+        return None
+
+    position = find_position_for_line(target, finding.line_number, finding.side)
+
+    if position is not None:
+        return ReviewCommentRequest(
+            path=finding.file_path,
+            position=position,
+            side=finding.side,
+            body=finding.body,
+        )
+
+    hunk_lines = [line for hunk in target.hunks for line in hunk.lines]
+    if not hunk_lines:
+        return None
+
+    closest = min(
+        (line for line in hunk_lines if line.new_line_number is not None),
+        key=lambda ln: abs((ln.new_line_number or 0) - finding.line_number),
+        default=None,
+    )
+    if closest is None or closest.position == 0:
+        return None
+
+    return ReviewCommentRequest(
+        path=finding.file_path,
+        position=closest.position,
+        side="RIGHT",
+        body=finding.body,
+    )
+
+
+def _build_overflow_comment(total_files: int, reviewed_files: int) -> str:
+    skipped = total_files - reviewed_files
+    return (
+        f"## Review Scope Notice\n\n"
+        f"This PR touches **{total_files} files**, which exceeds the review limit of {MAX_FILES} files. "
+        f"Reviewed the first **{reviewed_files} files**. "
+        f"**{skipped} files were skipped.** Consider splitting large PRs for full coverage."
+    )
+
+
+class ReviewerService:
+    def __init__(self, github: GitHubService, claude: ClaudeService) -> None:
+        self._github = github
+        self._claude = claude
+
+    async def review_pr(
+        self,
+        db: AsyncSession,
+        job: ReviewJob,
+        repository: Repository,
+    ) -> Review:
+        start_time = time.monotonic()
+        log = logger.bind(job_id=str(job.id), pr=job.pr_number, repo=f"{repository.github_owner}/{repository.github_repo}")
+
+        log.info("fetching_pr_data")
+        pr = await self._github.get_pull_request(repository.github_owner, repository.github_repo, job.pr_number)
+        raw_diff = await self._github.get_pull_request_diff(repository.github_owner, repository.github_repo, job.pr_number)
+
+        all_diff_files = parse_diff(raw_diff)
+        reviewable = [
+            f for f in all_diff_files if not should_skip_file(f.path) and not f.is_binary and f.status != FileStatus.BINARY
+        ]
+
+        overflow = len(reviewable) > MAX_FILES
+        diff_files = reviewable[:MAX_FILES]
+
+        log.info("diff_parsed", total_files=len(all_diff_files), reviewable=len(reviewable), reviewing=len(diff_files))
+
+        chunks = _chunk_diff_files(diff_files)
+        all_findings: list[ReviewFinding] = []
+        total_input_tokens = 0
+        total_output_tokens = 0
+        total_cost = 0.0
+        summaries: list[str] = []
+
+        for i, chunk in enumerate(chunks):
+            log.info("reviewing_chunk", chunk=i + 1, total_chunks=len(chunks), files=len(chunk))
+            result: ReviewResult = await self._claude.review_diff(pr, chunk)
+            all_findings.extend(result.findings)
+            total_input_tokens += result.input_tokens
+            total_output_tokens += result.output_tokens
+            total_cost += result.cost_usd
+            summaries.append(result.summary)
+
+        severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "suggestion": 4}
+        all_findings.sort(key=lambda f: severity_order.get(f.severity, 99))
+
+        github_comments: list[ReviewCommentRequest] = []
+        for finding in all_findings:
+            comment = _map_finding_to_github_comment(finding, diff_files)
+            if comment:
+                github_comments.append(comment)
+
+        summary_text = "\n\n---\n\n".join(summaries)
+
+        review_body_parts = ["## AI Code Review\n"]
+        if all_findings:
+            severity_counts: dict[str, int] = {}
+            for f in all_findings:
+                severity_counts[f.severity] = severity_counts.get(f.severity, 0) + 1
+            sorted_counts = sorted(severity_counts.items(), key=lambda x: severity_order.get(x[0], 99))
+            counts_str = " | ".join(f"**{s}**: {c}" for s, c in sorted_counts)
+            review_body_parts.append(f"**Findings:** {counts_str}\n")
+        review_body_parts.append(summary_text)
+
+        if overflow:
+            review_body_parts.append(_build_overflow_comment(len(reviewable), len(diff_files)))
+
+        review_body = "\n\n".join(review_body_parts)
+
+        event = "REQUEST_CHANGES" if any(f.severity in ("critical", "high") for f in all_findings) else "COMMENT"
+
+        review_request = CreateReviewRequest(
+            body=review_body,
+            event=event,
+            comments=github_comments,
+        )
+
+        log.info("posting_github_review", comments=len(github_comments), review_event=event)
+        github_review_id = await self._github.create_review(
+            repository.github_owner,
+            repository.github_repo,
+            job.pr_number,
+            review_request,
+            pr.head_sha,
+        )
+
+        duration_ms = int((time.monotonic() - start_time) * 1000)
+
+        review = Review(
+            job_id=job.id,
+            repository_id=repository.id,
+            pr_number=job.pr_number,
+            summary=summary_text,
+            status="posted",
+            github_review_id=github_review_id,
+            cost_usd=total_cost,
+            input_tokens=total_input_tokens,
+            output_tokens=total_output_tokens,
+            duration_ms=duration_ms,
+        )
+        db.add(review)
+        await db.flush()
+
+        for finding in all_findings:
+            db.add(
+                ReviewComment(
+                    review_id=review.id,
+                    file_path=finding.file_path,
+                    line_number=finding.line_number,
+                    side=finding.side,
+                    body=finding.body,
+                    severity=finding.severity,
+                    category=finding.category,
+                )
+            )
+        await db.flush()
+
+        log.info(
+            "review_complete",
+            github_review_id=github_review_id,
+            findings=len(all_findings),
+            comments_posted=len(github_comments),
+            cost_usd=round(total_cost, 6),
+            duration_ms=duration_ms,
+        )
+
+        return review

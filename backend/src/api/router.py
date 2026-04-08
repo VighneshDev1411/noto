@@ -1,0 +1,12 @@
+from fastapi import APIRouter
+
+from src.api.v1.auth import router as auth_router
+from src.api.v1.health import router as health_router
+from src.api.v1.reviews import router as reviews_router
+from src.api.v1.webhooks import router as webhooks_router
+
+api_router = APIRouter()
+api_router.include_router(health_router, prefix="/v1", tags=["health"])
+api_router.include_router(auth_router, prefix="/v1", tags=["auth"])
+api_router.include_router(webhooks_router, prefix="/v1", tags=["webhooks"])
+api_router.include_router(reviews_router, prefix="/v1", tags=["reviews"])
