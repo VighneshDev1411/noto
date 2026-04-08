@@ -1,5 +1,6 @@
 import anthropic
 import structlog
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.schemas.github import PullRequest
@@ -115,8 +116,28 @@ def _build_review_prompt(pr: PullRequest, diff_files: list[DiffFile]) -> str:
 class ClaudeService:
     def __init__(self) -> None:
         self._client = anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+        self._agent: object = None
 
-    async def review_diff(self, pr: PullRequest, diff_files: list[DiffFile]) -> ReviewResult:
+    def _get_agent(self) -> object:
+        if self._agent is None:
+            from src.services.agent.service import AgentService
+            from src.services.rag import RAGService
+
+            self._agent = AgentService(rag_service=RAGService())
+        return self._agent
+
+    async def review_diff(
+        self,
+        pr: PullRequest,
+        diff_files: list[DiffFile],
+        db: AsyncSession | None = None,
+    ) -> ReviewResult:
+        if settings.AGENT_ENABLED:
+            from src.services.agent.service import AgentService
+
+            agent = self._get_agent()
+            assert isinstance(agent, AgentService)
+            return await agent.run_review(pr=pr, diff_files=diff_files, db=db)
         prompt = _build_review_prompt(pr, diff_files)
 
         response = await self._client.messages.create(

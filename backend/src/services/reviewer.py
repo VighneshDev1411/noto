@@ -1,4 +1,5 @@
 import time
+from typing import TYPE_CHECKING
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +11,9 @@ from src.schemas.review import ReviewFinding, ReviewResult
 from src.services.claude import ClaudeService
 from src.services.github import GitHubService
 from src.utils.diff_parser import DiffFile, FileStatus, find_position_for_line, parse_diff, should_skip_file
+
+if TYPE_CHECKING:
+    from src.services.rag import RAGService
 
 logger = structlog.get_logger()
 
@@ -84,9 +88,10 @@ def _build_overflow_comment(total_files: int, reviewed_files: int) -> str:
 
 
 class ReviewerService:
-    def __init__(self, github: GitHubService, claude: ClaudeService) -> None:
+    def __init__(self, github: GitHubService, claude: ClaudeService, rag: "RAGService | None" = None) -> None:
         self._github = github
         self._claude = claude
+        self._rag = rag
 
     async def review_pr(
         self,
@@ -120,7 +125,7 @@ class ReviewerService:
 
         for i, chunk in enumerate(chunks):
             log.info("reviewing_chunk", chunk=i + 1, total_chunks=len(chunks), files=len(chunk))
-            result: ReviewResult = await self._claude.review_diff(pr, chunk)
+            result: ReviewResult = await self._claude.review_diff(pr, chunk, db=db)
             all_findings.extend(result.findings)
             total_input_tokens += result.input_tokens
             total_output_tokens += result.output_tokens
@@ -200,6 +205,15 @@ class ReviewerService:
                 )
             )
         await db.flush()
+
+        if self._rag is not None:
+            await self._rag.store_findings(
+                db=db,
+                review_id=review.id,
+                repository_id=repository.id,
+                findings=all_findings,
+                diff_files=diff_files,
+            )
 
         log.info(
             "review_complete",

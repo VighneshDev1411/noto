@@ -3,11 +3,13 @@ from datetime import UTC, datetime
 import structlog
 from sqlalchemy import select
 
+from src.config import settings
 from src.database import async_session_factory
 from src.models.repository import Repository
 from src.models.review import ReviewJob
 from src.services.claude import ClaudeService
 from src.services.github import GitHubService
+from src.services.rag import RAGService
 from src.services.reviewer import ReviewerService
 
 logger = structlog.get_logger()
@@ -39,7 +41,8 @@ async def review_pr(ctx: dict, job_id: str) -> dict:  # type: ignore[type-arg]
         try:
             github = GitHubService()
             claude = ClaudeService()
-            reviewer = ReviewerService(github=github, claude=claude)
+            rag = RAGService() if settings.AGENT_ENABLED else None
+            reviewer = ReviewerService(github=github, claude=claude, rag=rag)
 
             review = await reviewer.review_pr(db=db, job=job, repository=repository)
             await db.commit()

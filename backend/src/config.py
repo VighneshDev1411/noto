@@ -25,5 +25,16 @@ class Settings(BaseSettings):
     CLAUDE_MODEL: str = "claude-sonnet-4-20250514"
     CLAUDE_MAX_TOKENS: int = 4096
 
+    VOYAGE_API_KEY: str = ""
+    VOYAGE_MODEL: str = "voyage-code-3"
+    VOYAGE_EMBEDDING_DIM: int = 1024
+
+    AGENT_ENABLED: bool = True
+    AGENT_RAG_TOP_K: int = 10
+    AGENT_RAG_DEDUP_THRESHOLD: float = 0.05
+    AGENT_PLANNER_MODEL: str = "claude-haiku-4-20250514"
+    AGENT_SPECIALIST_MODEL: str = "claude-sonnet-4-20250514"
+    AGENT_SYNTHESIZER_MODEL: str = "claude-sonnet-4-20250514"
+
 
 settings = Settings()
