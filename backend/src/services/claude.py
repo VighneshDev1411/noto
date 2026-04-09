@@ -136,8 +136,8 @@ class ClaudeService:
             from src.services.agent.service import AgentService
 
             agent = self._get_agent()
-            assert isinstance(agent, AgentService)
-            return await agent.run_review(pr=pr, diff_files=diff_files, db=db)
+            if isinstance(agent, AgentService):
+                return await agent.run_review(pr=pr, diff_files=diff_files, db=db)
         prompt = _build_review_prompt(pr, diff_files)
 
         response = await self._client.messages.create(

@@ -41,8 +41,10 @@ jobs:
       GITHUB_WEBHOOK_SECRET: ci-test-secret
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      VOYAGE_API_KEY: ${{ secrets.VOYAGE_API_KEY }}
       JWT_SECRET_KEY: ci-test-jwt-secret-key-64-characters-long-xxxxxxxxxxxxxxxxxx
       ENVIRONMENT: test
+      AGENT_ENABLED: false
 
     steps:
       - uses: actions/checkout@v4

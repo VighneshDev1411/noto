@@ -144,6 +144,8 @@ class TestAgentPipelineIntegration:
         mock_rag = MagicMock()
         mock_rag.retrieve_patterns = AsyncMock(side_effect=Exception("voyage down"))
 
+        mock_db = MagicMock()
+
         planner_done = False
 
         async def mock_create(**kwargs: object) -> MagicMock:
@@ -164,9 +166,10 @@ class TestAgentPipelineIntegration:
             svc = AgentService(rag_service=mock_rag)
             svc._anthropic = mock_client
 
-            result = await svc.run_review(pr=_make_pr(), diff_files=_make_diff_files())
+            result = await svc.run_review(pr=_make_pr(), diff_files=_make_diff_files(), db=mock_db)
 
         assert isinstance(result, ReviewResult)
+        mock_rag.retrieve_patterns.assert_called_once()
 
     async def test_empty_diff_returns_empty_findings(self) -> None:
         mock_rag = MagicMock()
