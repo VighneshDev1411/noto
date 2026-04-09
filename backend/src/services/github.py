@@ -163,6 +163,36 @@ class GitHubService:
         logger.info("github_review_posted", review_id=review_id, pr=pr_number, comments=len(review.comments))
         return review_id
 
+    async def get_commits(self, owner: str, repo: str, pr_number: int) -> list[str]:
+        data = await self._paginate(f"/repos/{owner}/{repo}/pulls/{pr_number}/commits")
+        return [c["commit"]["message"].split("\n")[0] for c in data if isinstance(c, dict) and "commit" in c]
+
+    async def get_compare_diff(self, owner: str, repo: str, base: str, head: str) -> str:
+        client = await self._get_client()
+        await self._rate_limiter.wait_if_needed()
+
+        response = await client.get(
+            f"/repos/{owner}/{repo}/compare/{base}...{head}",
+            headers={"Accept": "application/vnd.github.v3.diff"},
+        )
+        self._rate_limiter.update_from_headers(dict(response.headers))
+
+        if response.status_code >= 400:
+            raise GitHubAPIError(response.status_code, response.text)
+
+        return response.text
+
+    async def post_issue_comment(self, owner: str, repo: str, pr_number: int, body: str) -> int:
+        response = await self._request(
+            "POST",
+            f"/repos/{owner}/{repo}/issues/{pr_number}/comments",
+            json={"body": body},
+        )
+        data = response.json()
+        comment_id: int = data["id"]
+        logger.info("issue_comment_posted", comment_id=comment_id, pr=pr_number)
+        return comment_id
+
     async def close(self) -> None:
         if self._client and not self._client.is_closed:
             await self._client.aclose()

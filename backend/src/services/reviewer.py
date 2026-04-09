@@ -2,23 +2,29 @@ import time
 from typing import TYPE_CHECKING
 
 import structlog
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.repository import Repository
 from src.models.review import Review, ReviewComment, ReviewJob
-from src.schemas.github import CreateReviewRequest, ReviewCommentRequest
+from src.schemas.github import CreateReviewRequest, PullRequest, ReviewCommentRequest
 from src.schemas.review import ReviewFinding, ReviewResult
 from src.services.claude import ClaudeService
 from src.services.github import GitHubService
 from src.utils.diff_parser import DiffFile, FileStatus, find_position_for_line, parse_diff, should_skip_file
 
 if TYPE_CHECKING:
+    from anthropic import AsyncAnthropic
+
     from src.services.rag import RAGService
 
 logger = structlog.get_logger()
 
 MAX_DIFF_BYTES = 100_000
 MAX_FILES = 50
+
+_PR_SUMMARY_INPUT_COST = 0.25
+_PR_SUMMARY_OUTPUT_COST = 1.25
 
 
 def _chunk_diff_files(diff_files: list[DiffFile]) -> list[list[DiffFile]]:
@@ -88,10 +94,48 @@ def _build_overflow_comment(total_files: int, reviewed_files: int) -> str:
 
 
 class ReviewerService:
-    def __init__(self, github: GitHubService, claude: ClaudeService, rag: "RAGService | None" = None) -> None:
+    def __init__(
+        self,
+        github: GitHubService,
+        claude: ClaudeService,
+        rag: "RAGService | None" = None,
+        anthropic_client: "AsyncAnthropic | None" = None,
+    ) -> None:
         self._github = github
         self._claude = claude
         self._rag = rag
+        self._anthropic = anthropic_client
+
+    async def _post_pr_summary(self, owner: str, repo: str, pr: PullRequest, diff_files: list[DiffFile]) -> None:
+        from src.services.agent.prompts.pr_summary import SYSTEM_PROMPT, build_prompt, build_risk_context
+
+        try:
+            commit_messages = await self._github.get_commits(owner, repo, pr.number)
+        except Exception:
+            commit_messages = []
+
+        if self._anthropic is not None:
+            try:
+                user_content = build_prompt(pr, diff_files, commit_messages)
+                response = await self._anthropic.messages.create(
+                    model="claude-haiku-4-20250514",
+                    max_tokens=1024,
+                    system=SYSTEM_PROMPT,
+                    messages=[{"role": "user", "content": user_content}],
+                )
+                first = response.content[0] if response.content else None
+                summary_body = first.text if first is not None and hasattr(first, "text") else ""
+            except Exception:
+                score, level = build_risk_context(pr, diff_files)
+                summary_body = f"## PR Summary\n\nRisk Assessment: **{level}** ({score}/100)\n\n+{pr.additions} −{pr.deletions} across {pr.changed_files} files."
+        else:
+            score, level = build_risk_context(pr, diff_files)
+            summary_body = f"## PR Summary\n\nRisk Assessment: **{level}** ({score}/100)\n\n+{pr.additions} −{pr.deletions} across {pr.changed_files} files."
+
+        try:
+            await self._github.post_issue_comment(owner, repo, pr.number, summary_body)
+        except Exception:
+            logger.warning("pr_summary_post_failed", pr=pr.number)
 
     async def review_pr(
         self,
@@ -104,7 +148,30 @@ class ReviewerService:
 
         log.info("fetching_pr_data")
         pr = await self._github.get_pull_request(repository.github_owner, repository.github_repo, job.pr_number)
-        raw_diff = await self._github.get_pull_request_diff(repository.github_owner, repository.github_repo, job.pr_number)
+
+        last_review: Review | None = None
+        if job.pr_action == "synchronize":
+            last_review_result = await db.execute(
+                select(Review)
+                .where(Review.repository_id == repository.id, Review.pr_number == job.pr_number)
+                .order_by(Review.created_at.desc())
+                .limit(1)
+            )
+            last_review = last_review_result.scalar_one_or_none()
+
+        if last_review is not None and last_review.head_sha and last_review.head_sha != pr.head_sha:
+            log.info("incremental_review", base_sha=last_review.head_sha, head_sha=pr.head_sha)
+            try:
+                raw_diff = await self._github.get_compare_diff(
+                    repository.github_owner, repository.github_repo, last_review.head_sha, pr.head_sha
+                )
+            except Exception:
+                log.warning("incremental_diff_failed_falling_back")
+                raw_diff = await self._github.get_pull_request_diff(
+                    repository.github_owner, repository.github_repo, job.pr_number
+                )
+        else:
+            raw_diff = await self._github.get_pull_request_diff(repository.github_owner, repository.github_repo, job.pr_number)
 
         all_diff_files = parse_diff(raw_diff)
         reviewable = [
@@ -115,6 +182,8 @@ class ReviewerService:
         diff_files = reviewable[:MAX_FILES]
 
         log.info("diff_parsed", total_files=len(all_diff_files), reviewable=len(reviewable), reviewing=len(diff_files))
+
+        await self._post_pr_summary(repository.github_owner, repository.github_repo, pr, diff_files)
 
         chunks = _chunk_diff_files(diff_files)
         all_findings: list[ReviewFinding] = []
@@ -188,6 +257,7 @@ class ReviewerService:
             input_tokens=total_input_tokens,
             output_tokens=total_output_tokens,
             duration_ms=duration_ms,
+            head_sha=pr.head_sha,
         )
         db.add(review)
         await db.flush()

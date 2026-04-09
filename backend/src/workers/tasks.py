@@ -39,10 +39,13 @@ async def review_pr(ctx: dict, job_id: str) -> dict:  # type: ignore[type-arg]
         await db.commit()
 
         try:
+            import anthropic
+
             github = GitHubService()
             claude = ClaudeService()
             rag = RAGService() if settings.AGENT_ENABLED else None
-            reviewer = ReviewerService(github=github, claude=claude, rag=rag)
+            anthropic_client = anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+            reviewer = ReviewerService(github=github, claude=claude, rag=rag, anthropic_client=anthropic_client)
 
             review = await reviewer.review_pr(db=db, job=job, repository=repository)
             await db.commit()

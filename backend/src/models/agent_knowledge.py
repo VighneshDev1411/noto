@@ -1,7 +1,7 @@
 import uuid
 
 from pgvector.sqlalchemy import Vector  # type: ignore[import-untyped]
-from sqlalchemy import ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.base import Base, TimestampMixin, UUIDMixin
@@ -18,3 +18,4 @@ class AgentKnowledge(UUIDMixin, TimestampMixin, Base):
     file_extension: Mapped[str | None] = mapped_column(String(16), nullable=True)
     embedding: Mapped[list[float]] = mapped_column(Vector(1024), nullable=False)
     usage_count: Mapped[int] = mapped_column(Integer(), nullable=False, default=0)
+    suppressed: Mapped[bool] = mapped_column(Boolean(), nullable=False, default=False)

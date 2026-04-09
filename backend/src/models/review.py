@@ -35,6 +35,7 @@ class Review(UUIDMixin, TimestampMixin, Base):
     input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    head_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
 
     job: Mapped["ReviewJob"] = relationship(back_populates="reviews")
     repository: Mapped["Repository"] = relationship(back_populates="reviews")  # type: ignore[name-defined]  # noqa: F821
@@ -54,3 +55,20 @@ class ReviewComment(UUIDMixin, TimestampMixin, Base):
     github_comment_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     review: Mapped["Review"] = relationship(back_populates="comments")
+    feedback: Mapped[list["ReviewFeedback"]] = relationship(back_populates="review_comment", cascade="all, delete-orphan")
+
+
+class ReviewFeedback(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "review_feedback"
+
+    review_comment_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("review_comments.id", ondelete="SET NULL"), nullable=True
+    )
+    review_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("reviews.id", ondelete="CASCADE"), nullable=False)
+    repository_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False)
+    github_comment_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    signal: Mapped[str] = mapped_column(String(32), nullable=False)
+    feedback_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    developer_login: Mapped[str] = mapped_column(String(256), nullable=False)
+
+    review_comment: Mapped["ReviewComment | None"] = relationship(back_populates="feedback")

@@ -34,3 +34,34 @@ class PullRequestWebhookPayload(BaseModel):
     @property
     def github_repo(self) -> str:
         return self.repository.full_name.split("/")[1]
+
+
+class ReviewCommentUser(BaseModel):
+    login: str
+
+
+class ReviewCommentEvent(BaseModel):
+    id: int
+    body: str
+    user: ReviewCommentUser
+    in_reply_to_id: int | None = None
+    pull_request_review_id: int | None = None
+
+
+class ReviewCommentPR(BaseModel):
+    number: int
+
+
+class PRReviewCommentPayload(BaseModel):
+    action: str
+    comment: ReviewCommentEvent
+    pull_request: ReviewCommentPR
+    repository: WebhookRepository
+
+    @property
+    def github_owner(self) -> str:
+        return self.repository.full_name.split("/")[0]
+
+    @property
+    def github_repo(self) -> str:
+        return self.repository.full_name.split("/")[1]

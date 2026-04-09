@@ -39,7 +39,7 @@ def _format_diff(diff_files: list[DiffFile]) -> str:
 def _parse_findings(response: Any, domain: str) -> list[ReviewFinding]:
     findings: list[ReviewFinding] = []
     for block in response.content:
-        if block.type != "tool_use" or block.name != "post_review_comment":
+        if block.type != "tool_use" or block.name not in ("post_review_comment", "suggest_code_fix"):
             continue
         data = block.input
         file_path = str(data.get("file_path", "")).strip()
@@ -48,6 +48,10 @@ def _parse_findings(response: Any, domain: str) -> list[ReviewFinding]:
         body = str(data.get("body", "")).strip()
         if not file_path or line_number <= 0 or not body:
             continue
+        if block.name == "suggest_code_fix":
+            suggested_code = str(data.get("suggested_code", "")).strip()
+            if suggested_code:
+                body = f"{body}\n\n```suggestion\n{suggested_code}\n```"
         findings.append(
             ReviewFinding(
                 file_path=file_path,

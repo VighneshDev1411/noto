@@ -72,6 +72,7 @@ class RAGService:
                        1 - (embedding <=> :vec::vector) AS similarity
                 FROM agent_knowledge
                 WHERE (:domain IS NULL OR domain = :domain)
+                AND suppressed = FALSE
                 ORDER BY embedding <=> :vec::vector
                 LIMIT :k
                 """

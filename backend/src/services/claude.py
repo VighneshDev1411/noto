@@ -44,7 +44,43 @@ REVIEW_TOOLS: list[anthropic.types.ToolParam] = [
             },
             "required": ["file_path", "line_number", "severity", "category", "body"],
         },
-    }
+    },
+    {
+        "name": "suggest_code_fix",
+        "description": "Post a finding with a one-click code suggestion the developer can apply directly on GitHub. Use when you have a clear, specific replacement for the flagged code.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "file_path": {
+                    "type": "string",
+                    "description": "The path of the file being commented on.",
+                },
+                "line_number": {
+                    "type": "integer",
+                    "description": "The line number in the new file (right side of diff) where the fix applies.",
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": ["critical", "high", "medium", "low", "suggestion"],
+                    "description": "Severity level of the finding.",
+                },
+                "category": {
+                    "type": "string",
+                    "enum": ["security", "bug", "style", "performance"],
+                    "description": "Category of the finding.",
+                },
+                "body": {
+                    "type": "string",
+                    "description": "Explanation of what the problem is and why the suggested fix is correct.",
+                },
+                "suggested_code": {
+                    "type": "string",
+                    "description": "The replacement code for the flagged line(s). Omit surrounding context — only the lines to replace.",
+                },
+            },
+            "required": ["file_path", "line_number", "severity", "category", "body", "suggested_code"],
+        },
+    },
 ]
 
 SYSTEM_PROMPT = """You are an expert code reviewer with deep knowledge of software engineering best practices, security vulnerabilities, performance optimization, and code quality.
@@ -152,7 +188,7 @@ class ClaudeService:
         summary_parts: list[str] = []
 
         for block in response.content:
-            if block.type == "tool_use" and block.name == "post_review_comment":
+            if block.type == "tool_use" and block.name in ("post_review_comment", "suggest_code_fix"):
                 try:
                     input_data = block.input
                     file_path = str(input_data.get("file_path", "")).strip()
@@ -163,6 +199,11 @@ class ClaudeService:
                     if not file_path or line_number <= 0 or not body:
                         logger.warning("invalid_tool_call_missing_fields", input=input_data)
                         continue
+
+                    if block.name == "suggest_code_fix":
+                        suggested_code = str(input_data.get("suggested_code", "")).strip()
+                        if suggested_code:
+                            body = f"{body}\n\n```suggestion\n{suggested_code}\n```"
 
                     finding = ReviewFinding(
                         file_path=file_path,
