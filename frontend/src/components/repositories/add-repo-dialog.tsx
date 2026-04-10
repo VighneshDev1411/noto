@@ -16,7 +16,6 @@ interface AddRepoDialogProps {
 export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
   const [owner, setOwner] = useState("");
   const [repo, setRepo] = useState("");
-  const [secret, setSecret] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -28,13 +27,11 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
       const body: RepositoryCreate = {
         github_owner: owner.trim(),
         github_repo: repo.trim(),
-        webhook_secret: secret.trim(),
       };
       const created = await api.post<RepositoryResponse>("/repositories", body);
       onAdded(created);
       setOwner("");
       setRepo("");
-      setSecret("");
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add repository");
@@ -61,15 +58,11 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
           value={repo}
           onChange={(e) => setRepo(e.target.value)}
           required
-        />
-        <Input
-          id="secret"
-          label="Webhook Secret"
-          placeholder="Leave blank to auto-generate"
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
           error={error || undefined}
         />
+        <p className="text-xs text-slate-500">
+          A webhook will be automatically registered on this repository.
+        </p>
         <div className="flex justify-end gap-3 pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
             Cancel

@@ -83,9 +83,14 @@ export function RepoTable({ repos, loading, onUpdated, onDeleted }: RepoTablePro
                 </span>
               </td>
               <td className="px-4 py-3">
-                <Badge variant={repo.is_active ? "success" : "default"}>
-                  {repo.is_active ? "Active" : "Inactive"}
-                </Badge>
+                <div className="flex flex-col gap-1">
+                  <Badge variant={repo.is_active ? "success" : "default"}>
+                    {repo.is_active ? "Active" : "Inactive"}
+                  </Badge>
+                  <Badge variant={repo.webhook_registered ? "info" : "warning"}>
+                    {repo.webhook_registered ? "Webhook ✓" : "Webhook pending"}
+                  </Badge>
+                </div>
               </td>
               <td className="px-4 py-3 text-xs text-slate-500">{formatDate(repo.created_at)}</td>
               <td className="px-4 py-3">

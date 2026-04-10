@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 
     GITHUB_WEBHOOK_SECRET: str = ""
     GITHUB_TOKEN: str = ""
+    WEBHOOK_BASE_URL: str = ""
     ANTHROPIC_API_KEY: str = ""
 
     JWT_SECRET_KEY: str = "change-this-to-a-random-64-char-string"

@@ -31,13 +31,13 @@ export interface RepositoryResponse {
   github_owner: string;
   github_repo: string;
   is_active: boolean;
+  webhook_registered: boolean;
   created_at: string;
 }
 
 export interface RepositoryCreate {
   github_owner: string;
   github_repo: string;
-  webhook_secret: string;
 }
 
 export interface MetricsOverview {

@@ -193,6 +193,35 @@ class GitHubService:
         logger.info("issue_comment_posted", comment_id=comment_id, pr=pr_number)
         return comment_id
 
+    async def create_webhook(self, owner: str, repo: str, webhook_url: str, secret: str) -> int:
+        response = await self._request(
+            "POST",
+            f"/repos/{owner}/{repo}/hooks",
+            json={
+                "name": "web",
+                "active": True,
+                "events": ["pull_request", "pull_request_review_comment"],
+                "config": {
+                    "url": webhook_url,
+                    "content_type": "json",
+                    "secret": secret,
+                    "insecure_ssl": "0",
+                },
+            },
+        )
+        data = response.json()
+        hook_id: int = data["id"]
+        logger.info("webhook_created", owner=owner, repo=repo, hook_id=hook_id)
+        return hook_id
+
+    async def delete_webhook(self, owner: str, repo: str, hook_id: int) -> None:
+        try:
+            await self._request("DELETE", f"/repos/{owner}/{repo}/hooks/{hook_id}")
+            logger.info("webhook_deleted", owner=owner, repo=repo, hook_id=hook_id)
+        except GitHubAPIError as e:
+            if e.status_code != 404:
+                raise
+
     async def close(self) -> None:
         if self._client and not self._client.is_closed:
             await self._client.aclose()
