@@ -13,6 +13,7 @@ from src.services.agent.nodes.specialists import (
     security_specialist,
     style_specialist,
 )
+from src.services.agent.nodes.judge import judge_node
 from src.services.agent.nodes.synthesizer import synthesizer_node
 from src.services.agent.state import AgentState
 
@@ -31,13 +32,15 @@ def build_graph() -> CompiledStateGraph:  # type: ignore[type-arg]
     builder.add_node("style_specialist", style_specialist)
     builder.add_node("performance_specialist", performance_specialist)
     builder.add_node("synthesizer", synthesizer_node)
+    builder.add_node("judge", judge_node)
 
     builder.add_edge(START, "rag")
     builder.add_edge("rag", "planner")
     builder.add_conditional_edges("planner", _route_to_specialists)
     for domain in ("security", "bug", "style", "performance"):
         builder.add_edge(f"{domain}_specialist", "synthesizer")
-    builder.add_edge("synthesizer", END)
+    builder.add_edge("synthesizer", "judge")
+    builder.add_edge("judge", END)
 
     return builder.compile()
 

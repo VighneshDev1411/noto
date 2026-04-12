@@ -146,8 +146,7 @@ class GitHubService:
                 {
                     "path": c.path,
                     "body": c.body,
-                    "side": c.side,
-                    **({"line": c.line} if c.line else {"position": c.position}),
+                    **({"line": c.line, "side": c.side} if c.line else {"position": c.position}),
                 }
                 for c in review.comments
             ]
@@ -221,6 +220,59 @@ class GitHubService:
         except GitHubAPIError as e:
             if e.status_code != 404:
                 raise
+
+    async def create_branch(self, owner: str, repo: str, branch_name: str, sha: str) -> None:
+        await self._request(
+            "POST",
+            f"/repos/{owner}/{repo}/git/refs",
+            json={"ref": f"refs/heads/{branch_name}", "sha": sha},
+        )
+        logger.info("branch_created", owner=owner, repo=repo, branch=branch_name)
+
+    async def get_file_content_with_sha(self, owner: str, repo: str, path: str, ref: str) -> tuple[str, str]:
+        response = await self._request(
+            "GET",
+            f"/repos/{owner}/{repo}/contents/{path}",
+            params={"ref": ref},
+        )
+        data = response.json()
+        import base64
+        content = base64.b64decode(data["content"]).decode("utf-8")
+        return content, data["sha"]
+
+    async def update_file(
+        self, owner: str, repo: str, path: str, content: str, file_sha: str, branch: str, message: str
+    ) -> str:
+        import base64
+        encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
+        response = await self._request(
+            "PUT",
+            f"/repos/{owner}/{repo}/contents/{path}",
+            json={
+                "message": message,
+                "content": encoded,
+                "sha": file_sha,
+                "branch": branch,
+            },
+        )
+        data = response.json()
+        commit_sha: str = data["commit"]["sha"]
+        logger.info("file_updated", path=path, commit=commit_sha[:8])
+        return commit_sha
+
+    async def create_pull_request(
+        self, owner: str, repo: str, title: str, body: str, head: str, base: str
+    ) -> tuple[int, str]:
+        response = await self._request(
+            "POST",
+            f"/repos/{owner}/{repo}/pulls",
+            json={"title": title, "body": body, "head": head, "base": base},
+        )
+        data = response.json()
+        pr_number: int = data["number"]
+        html_url: str = data["html_url"]
+        logger.info("pull_request_created", pr=pr_number, url=html_url)
+        return pr_number, html_url
 
     async def close(self) -> None:
         if self._client and not self._client.is_closed:

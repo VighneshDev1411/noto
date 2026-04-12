@@ -1,4 +1,5 @@
 import operator
+import uuid
 from typing import Annotated, TypedDict
 
 from src.schemas.github import PullRequest
@@ -17,6 +18,7 @@ class SpecialistResult(TypedDict):
 class AgentState(TypedDict):
     pr: PullRequest
     diff_files: list[DiffFile]
+    repository_id: uuid.UUID | None
 
     rag_context: str
     rag_pattern_ids: list[str]
@@ -28,6 +30,10 @@ class AgentState(TypedDict):
 
     final_findings: list[ReviewFinding]
     final_summary: str
+
+    judge_scores: list[dict[str, object]]
+    original_finding_count: int
+    filtered_finding_count: int
 
     total_input_tokens: Annotated[int, operator.add]
     total_output_tokens: Annotated[int, operator.add]

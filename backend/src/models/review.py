@@ -1,6 +1,7 @@
 import uuid
+from datetime import datetime
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, Integer, Numeric, String, Text, Uuid
+from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, Numeric, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.models.base import Base, TimestampMixin, UUIDMixin
@@ -15,8 +16,8 @@ class ReviewJob(UUIDMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    started_at: Mapped[str | None] = mapped_column(nullable=True)
-    completed_at: Mapped[str | None] = mapped_column(nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     repository: Mapped["Repository"] = relationship(back_populates="review_jobs")  # type: ignore[name-defined]  # noqa: F821
     reviews: Mapped[list["Review"]] = relationship(back_populates="job", cascade="all, delete-orphan")
@@ -36,10 +37,13 @@ class Review(UUIDMixin, TimestampMixin, Base):
     output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     head_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    original_finding_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    filtered_finding_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     job: Mapped["ReviewJob"] = relationship(back_populates="reviews")
     repository: Mapped["Repository"] = relationship(back_populates="reviews")  # type: ignore[name-defined]  # noqa: F821
     comments: Mapped[list["ReviewComment"]] = relationship(back_populates="review", cascade="all, delete-orphan")
+    auto_fix_prs: Mapped[list["AutoFixPR"]] = relationship(back_populates="review", cascade="all, delete-orphan")  # type: ignore[name-defined]  # noqa: F821
 
 
 class ReviewComment(UUIDMixin, TimestampMixin, Base):
@@ -53,6 +57,7 @@ class ReviewComment(UUIDMixin, TimestampMixin, Base):
     severity: Mapped[str] = mapped_column(String(16), nullable=False)
     category: Mapped[str] = mapped_column(String(32), nullable=False)
     github_comment_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    confidence_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     review: Mapped["Review"] = relationship(back_populates="comments")
     feedback: Mapped[list["ReviewFeedback"]] = relationship(back_populates="review_comment", cascade="all, delete-orphan")

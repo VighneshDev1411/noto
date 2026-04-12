@@ -5,17 +5,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { formatDate } from "@/lib/utils";
-import type { RepositoryResponse } from "@/types/api";
+import { formatDate, formatCost } from "@/lib/utils";
+import type { RepositoryResponse, RepositoryMetrics } from "@/types/api";
 
 interface RepoTableProps {
   repos: RepositoryResponse[];
+  metrics?: Record<string, RepositoryMetrics>;
   loading: boolean;
   onUpdated: (repo: RepositoryResponse) => void;
   onDeleted: (id: string) => void;
 }
 
-export function RepoTable({ repos, loading, onUpdated, onDeleted }: RepoTableProps) {
+export function RepoTable({ repos, metrics, loading, onUpdated, onDeleted }: RepoTableProps) {
   const [actionId, setActionId] = useState<string | null>(null);
 
   async function toggleActive(repo: RepositoryResponse) {
@@ -70,51 +71,60 @@ export function RepoTable({ repos, loading, onUpdated, onDeleted }: RepoTablePro
           <tr className="border-b border-slate-800 bg-slate-900/50">
             <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Repository</th>
             <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Status</th>
+            <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-slate-500">Reviews</th>
+            <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-slate-500">Findings</th>
+            <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-slate-500">Avg Cost</th>
             <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Added</th>
             <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-slate-500">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800/50 bg-slate-900">
-          {repos.map((repo) => (
-            <tr key={repo.id} className="transition-colors hover:bg-slate-800/20">
-              <td className="px-4 py-3">
-                <span className="font-mono text-slate-300">
-                  {repo.github_owner}/{repo.github_repo}
-                </span>
-              </td>
-              <td className="px-4 py-3">
-                <div className="flex flex-col gap-1">
-                  <Badge variant={repo.is_active ? "success" : "default"}>
-                    {repo.is_active ? "Active" : "Inactive"}
-                  </Badge>
-                  <Badge variant={repo.webhook_registered ? "info" : "warning"}>
-                    {repo.webhook_registered ? "Webhook ✓" : "Webhook pending"}
-                  </Badge>
-                </div>
-              </td>
-              <td className="px-4 py-3 text-xs text-slate-500">{formatDate(repo.created_at)}</td>
-              <td className="px-4 py-3">
-                <div className="flex justify-end gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void toggleActive(repo)}
-                    disabled={actionId === repo.id}
-                  >
-                    {repo.is_active ? "Disable" : "Enable"}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => void deleteRepo(repo.id)}
-                    disabled={actionId === repo.id}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          ))}
+          {repos.map((repo) => {
+            const m = metrics?.[repo.id];
+            return (
+              <tr key={repo.id} className="transition-colors hover:bg-slate-800/20">
+                <td className="px-4 py-3">
+                  <span className="font-mono text-slate-300">
+                    {repo.github_owner}/{repo.github_repo}
+                  </span>
+                </td>
+                <td className="px-4 py-3">
+                  <div className="flex flex-col gap-1">
+                    <Badge variant={repo.is_active ? "success" : "default"}>
+                      {repo.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                    <Badge variant={repo.webhook_registered ? "info" : "warning"}>
+                      {repo.webhook_registered ? "Webhook ✓" : "Webhook pending"}
+                    </Badge>
+                  </div>
+                </td>
+                <td className="px-4 py-3 text-center text-slate-300">{m?.review_count ?? "-"}</td>
+                <td className="px-4 py-3 text-center text-slate-300">{m?.total_findings ?? "-"}</td>
+                <td className="px-4 py-3 text-center text-slate-400">{m?.avg_cost_usd != null ? formatCost(m.avg_cost_usd) : "-"}</td>
+                <td className="px-4 py-3 text-xs text-slate-500">{formatDate(repo.created_at)}</td>
+                <td className="px-4 py-3">
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void toggleActive(repo)}
+                      disabled={actionId === repo.id}
+                    >
+                      {repo.is_active ? "Disable" : "Enable"}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void deleteRepo(repo.id)}
+                      disabled={actionId === repo.id}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

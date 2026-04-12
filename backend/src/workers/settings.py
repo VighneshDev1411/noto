@@ -1,6 +1,7 @@
 from arq.connections import RedisSettings
 
 from src.config import settings
+from src.workers.autofix_task import create_autofix_pr
 from src.workers.tasks import review_pr
 
 
@@ -17,7 +18,7 @@ def parse_redis_url(url: str) -> RedisSettings:
 
 
 class WorkerSettings:
-    functions = [review_pr]
+    functions = [review_pr, create_autofix_pr]
     redis_settings = parse_redis_url(settings.REDIS_URL)
     max_jobs = 10
     job_timeout = 300

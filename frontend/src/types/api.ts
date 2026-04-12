@@ -10,6 +10,7 @@ export interface ReviewCommentResponse {
   severity: string;
   category: string;
   body: string;
+  confidence_score: number | null;
   created_at: string;
 }
 
@@ -22,6 +23,8 @@ export interface ReviewResponse {
   input_tokens: number | null;
   output_tokens: number | null;
   duration_ms: number | null;
+  original_finding_count: number | null;
+  filtered_finding_count: number | null;
   comments: ReviewCommentResponse[];
   created_at: string;
 }
@@ -59,8 +62,87 @@ export interface MetricsTrends {
   findings_per_day: TrendPoint[];
 }
 
+export interface RepositoryMetrics {
+  repository_id: string;
+  github_owner: string;
+  github_repo: string;
+  review_count: number;
+  avg_cost_usd: number | null;
+  total_findings: number;
+  last_review_at: string | null;
+}
+
+export interface ApplyFixResponse {
+  commit_sha: string;
+  status: string;
+}
+
+export interface DiffLine {
+  type: string;
+  content: string;
+  old_line: number | null;
+  new_line: number | null;
+}
+
+export interface DiffHunk {
+  old_start: number;
+  new_start: number;
+  lines: DiffLine[];
+}
+
+export interface DiffFileData {
+  path: string;
+  status: string;
+  hunks: DiffHunk[];
+  findings: ReviewCommentResponse[];
+}
+
+export interface ReviewDiffResponse {
+  files: DiffFileData[];
+}
+
 export interface MetricsFeedback {
   signal_breakdown: Record<string, number>;
   total_feedback: number;
   suppressed_patterns: number;
+}
+
+export interface CategoryAccuracy {
+  category: string;
+  accepted: number;
+  false_positive: number;
+  total: number;
+  acceptance_rate: number;
+}
+
+export interface AccuracyPoint {
+  week_start: string;
+  acceptance_rate: number;
+  total_feedback: number;
+}
+
+export interface FalsePositivePattern {
+  pattern_text: string;
+  count: number;
+  category: string;
+}
+
+export interface AccuracyMetrics {
+  overall_acceptance_rate: number;
+  overall_false_positive_rate: number;
+  by_category: CategoryAccuracy[];
+  trend: AccuracyPoint[];
+  top_false_positive_patterns: FalsePositivePattern[];
+}
+
+export interface AutoFixResponse {
+  id: string;
+  review_id: string;
+  status: string;
+  fix_pr_number: number | null;
+  fix_pr_url: string | null;
+  findings_count: number;
+  applied_count: number;
+  error_message: string | null;
+  created_at: string;
 }

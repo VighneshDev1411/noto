@@ -4,13 +4,14 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from src.models.repository import Repository
 from src.models.review import Review, ReviewComment, ReviewJob
 from src.schemas.github import CreateReviewRequest, PullRequest, ReviewCommentRequest
 from src.schemas.review import ReviewFinding, ReviewResult
 from src.services.claude import ClaudeService
-from src.services.github import GitHubService
+from src.services.github import GitHubAPIError, GitHubService
 from src.utils.diff_parser import DiffFile, FileStatus, find_position_for_line, parse_diff, should_skip_file
 
 if TYPE_CHECKING:
@@ -190,19 +191,43 @@ class ReviewerService:
         total_input_tokens = 0
         total_output_tokens = 0
         total_cost = 0.0
+        total_original_count = 0
+        total_filtered_count = 0
         summaries: list[str] = []
 
         for i, chunk in enumerate(chunks):
             log.info("reviewing_chunk", chunk=i + 1, total_chunks=len(chunks), files=len(chunk))
-            result: ReviewResult = await self._claude.review_diff(pr, chunk, db=db)
+            result: ReviewResult = await self._claude.review_diff(pr, chunk, db=db, repository_id=repository.id)
             all_findings.extend(result.findings)
             total_input_tokens += result.input_tokens
             total_output_tokens += result.output_tokens
             total_cost += result.cost_usd
+            total_original_count += result.original_finding_count
+            total_filtered_count += result.filtered_finding_count
             summaries.append(result.summary)
 
         severity_order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "suggestion": 4}
         all_findings.sort(key=lambda f: severity_order.get(f.severity, 99))
+
+        if last_review is not None:
+            prev_reviews_result = await db.execute(
+                select(Review)
+                .options(selectinload(Review.comments))
+                .where(Review.repository_id == repository.id, Review.pr_number == job.pr_number)
+            )
+            prev_reviews = prev_reviews_result.scalars().all()
+            existing_keys: set[tuple[str, int, str]] = set()
+            for prev in prev_reviews:
+                for c in prev.comments:
+                    existing_keys.add((c.file_path, c.line_number, c.category))
+            before = len(all_findings)
+            all_findings = [
+                f for f in all_findings
+                if (f.file_path, f.line_number, f.category) not in existing_keys
+            ]
+            deduped = before - len(all_findings)
+            if deduped:
+                log.info("incremental_dedup", removed=deduped, remaining=len(all_findings))
 
         github_comments: list[ReviewCommentRequest] = []
         for finding in all_findings:
@@ -236,13 +261,30 @@ class ReviewerService:
         )
 
         log.info("posting_github_review", comments=len(github_comments), review_event=event)
-        github_review_id = await self._github.create_review(
-            repository.github_owner,
-            repository.github_repo,
-            job.pr_number,
-            review_request,
-            pr.head_sha,
-        )
+        try:
+            github_review_id = await self._github.create_review(
+                repository.github_owner,
+                repository.github_repo,
+                job.pr_number,
+                review_request,
+                pr.head_sha,
+            )
+        except GitHubAPIError as e:
+            if e.status_code == 422 and "own pull request" in e.message:
+                review_request = CreateReviewRequest(
+                    body=review_body,
+                    event="COMMENT",
+                    comments=github_comments,
+                )
+                github_review_id = await self._github.create_review(
+                    repository.github_owner,
+                    repository.github_repo,
+                    job.pr_number,
+                    review_request,
+                    pr.head_sha,
+                )
+            else:
+                raise
 
         duration_ms = int((time.monotonic() - start_time) * 1000)
 
@@ -258,6 +300,8 @@ class ReviewerService:
             output_tokens=total_output_tokens,
             duration_ms=duration_ms,
             head_sha=pr.head_sha,
+            original_finding_count=total_original_count or None,
+            filtered_finding_count=total_filtered_count or None,
         )
         db.add(review)
         await db.flush()
@@ -272,9 +316,11 @@ class ReviewerService:
                     body=finding.body,
                     severity=finding.severity,
                     category=finding.category,
+                    confidence_score=finding.confidence_score,
                 )
             )
         await db.flush()
+        await db.commit()
 
         if self._rag is not None:
             await self._rag.store_findings(
@@ -284,6 +330,10 @@ class ReviewerService:
                 findings=all_findings,
                 diff_files=diff_files,
             )
+            try:
+                await db.commit()
+            except Exception:
+                await db.rollback()
 
         log.info(
             "review_complete",

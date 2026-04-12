@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database import get_db
@@ -12,7 +13,7 @@ router = APIRouter()
 async def signup(body: SignupRequest, response: Response, db: AsyncSession = Depends(get_db)) -> TokenResponse:
     try:
         user = await auth_service.signup(db, body.email, body.password)
-    except Exception as e:
+    except IntegrityError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered") from e
 
     access_token = auth_service.create_access_token(str(user.id))

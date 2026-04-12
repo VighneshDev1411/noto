@@ -39,6 +39,7 @@ async def create_repository(
 ) -> RepositoryResponse:
     existing = await db.execute(
         select(Repository).where(
+            Repository.user_id == current_user.id,
             Repository.github_owner == body.github_owner,
             Repository.github_repo == body.github_repo,
         )
@@ -76,7 +77,7 @@ async def create_repository(
 
     await db.commit()
     await db.refresh(repo)
-    return RepositoryResponse.model_validate(repo)
+    return RepositoryResponse.from_orm(repo)
 
 
 @router.patch("/repositories/{repo_id}", response_model=RepositoryResponse)
@@ -96,7 +97,7 @@ async def update_repository(
     repo.is_active = body.is_active
     await db.commit()
     await db.refresh(repo)
-    return RepositoryResponse.model_validate(repo)
+    return RepositoryResponse.from_orm(repo)
 
 
 @router.delete("/repositories/{repo_id}", status_code=status.HTTP_204_NO_CONTENT)

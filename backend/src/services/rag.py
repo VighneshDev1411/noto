@@ -1,3 +1,4 @@
+import math
 import uuid
 from pathlib import Path
 
@@ -33,6 +34,11 @@ class RAGService:
         result = await self._client.embed(texts, model=settings.VOYAGE_MODEL, input_type="document")
         return [list(map(float, e)) for e in result.embeddings]
 
+    def _validate_embedding(self, embedding: list[float]) -> bool:
+        if len(embedding) != settings.VOYAGE_EMBEDDING_DIM:
+            return False
+        return all(math.isfinite(v) for v in embedding)
+
     def _build_query_text(self, diff_files: list[DiffFile], domain: str | None = None) -> str:
         parts: list[str] = []
         if domain:
@@ -65,6 +71,10 @@ class RAGService:
             embeddings = await self._embed([query_text])
             query_vec = embeddings[0]
 
+            if not self._validate_embedding(query_vec):
+                logger.warning("rag_invalid_query_embedding")
+                return []
+
             vec_str = "[" + ",".join(str(v) for v in query_vec) + "]"
             stmt = text(
                 """
@@ -79,13 +89,14 @@ class RAGService:
             )
             result = await db.execute(stmt, {"vec": vec_str, "domain": domain, "k": k})
             rows = result.fetchall()
-            await db.execute(
-                text("UPDATE agent_knowledge SET usage_count = usage_count + 1 WHERE id = ANY(:ids)"),
-                {"ids": [str(r[0]) for r in rows]},
-            )
+            if rows:
+                await db.execute(
+                    text("UPDATE agent_knowledge SET usage_count = usage_count + 1 WHERE id = ANY(:ids)"),
+                    {"ids": [str(r[0]) for r in rows]},
+                )
             return [KnowledgeResult(id=str(r[0]), domain=r[1], severity=r[2], pattern_text=r[3]) for r in rows]
-        except Exception:
-            logger.warning("rag_retrieve_failed")
+        except Exception as e:
+            logger.warning("rag_retrieve_failed", error=str(e))
             return []
 
     async def store_findings(
@@ -103,15 +114,20 @@ class RAGService:
         texts = [f.body for f in storable]
         try:
             embeddings = await self._embed(texts)
-        except Exception:
-            logger.warning("rag_embed_failed_on_store")
+        except Exception as e:
+            logger.warning("rag_embed_failed_on_store", error=str(e))
             return
 
+        entries: list[AgentKnowledge] = []
         for finding, embedding in zip(storable, embeddings, strict=True):
-            try:
-                ext = Path(finding.file_path).suffix or None
-                vec_str = "[" + ",".join(str(v) for v in embedding) + "]"
+            if not self._validate_embedding(embedding):
+                logger.warning("rag_invalid_embedding", file_path=finding.file_path)
+                continue
 
+            ext = Path(finding.file_path).suffix or None
+            vec_str = "[" + ",".join(str(v) for v in embedding) + "]"
+
+            try:
                 dedup_result = await db.execute(
                     text(
                         """
@@ -129,8 +145,12 @@ class RAGService:
                 count = dedup_result.scalar() or 0
                 if count > 0:
                     continue
+            except Exception as e:
+                logger.warning("rag_dedup_check_failed", error=str(e), file_path=finding.file_path)
+                continue
 
-                entry = AgentKnowledge(
+            entries.append(
+                AgentKnowledge(
                     repository_id=repository_id,
                     review_id=review_id,
                     domain=finding.category,
@@ -139,11 +159,16 @@ class RAGService:
                     file_extension=ext,
                     embedding=embedding,
                 )
-                db.add(entry)
-            except Exception:
-                logger.warning("rag_store_entry_failed", file_path=finding.file_path)
+            )
+
+        if not entries:
+            return
+
+        for entry in entries:
+            db.add(entry)
 
         try:
             await db.flush()
-        except Exception:
-            logger.warning("rag_flush_failed")
+        except Exception as e:
+            await db.rollback()
+            logger.warning("rag_flush_failed", error=str(e), count=len(entries))

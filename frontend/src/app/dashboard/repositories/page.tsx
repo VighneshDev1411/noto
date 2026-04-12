@@ -6,25 +6,34 @@ import { RepoTable } from "@/components/repositories/repo-table";
 import { AddRepoDialog } from "@/components/repositories/add-repo-dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
-import type { RepositoryResponse } from "@/types/api";
+import type { RepositoryResponse, RepositoryMetrics } from "@/types/api";
 
 export default function RepositoriesPage() {
   const [repos, setRepos] = useState<RepositoryResponse[]>([]);
+  const [metrics, setMetrics] = useState<Record<string, RepositoryMetrics>>({});
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const fetchRepos = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     try {
-      const data = await api.get<RepositoryResponse[]>("/repositories");
-      setRepos(data);
+      const [repoData, metricsData] = await Promise.all([
+        api.get<RepositoryResponse[]>("/repositories"),
+        api.get<RepositoryMetrics[]>("/metrics/repositories"),
+      ]);
+      setRepos(repoData);
+      const map: Record<string, RepositoryMetrics> = {};
+      for (const m of metricsData) {
+        map[m.repository_id] = m;
+      }
+      setMetrics(map);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void fetchRepos();
-  }, [fetchRepos]);
+    void fetchData();
+  }, [fetchData]);
 
   function handleAdded(repo: RepositoryResponse) {
     setRepos((prev) => [repo, ...prev]);
@@ -52,6 +61,7 @@ export default function RepositoriesPage() {
       <main className="flex-1 overflow-y-auto p-6">
         <RepoTable
           repos={repos}
+          metrics={metrics}
           loading={loading}
           onUpdated={handleUpdated}
           onDeleted={handleDeleted}

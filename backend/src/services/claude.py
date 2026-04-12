@@ -167,13 +167,14 @@ class ClaudeService:
         pr: PullRequest,
         diff_files: list[DiffFile],
         db: AsyncSession | None = None,
+        repository_id: object = None,
     ) -> ReviewResult:
         if settings.AGENT_ENABLED:
             from src.services.agent.service import AgentService
 
             agent = self._get_agent()
             if isinstance(agent, AgentService):
-                return await agent.run_review(pr=pr, diff_files=diff_files, db=db)
+                return await agent.run_review(pr=pr, diff_files=diff_files, db=db, repository_id=repository_id)
         prompt = _build_review_prompt(pr, diff_files)
 
         response = await self._client.messages.create(

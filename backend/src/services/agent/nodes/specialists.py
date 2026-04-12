@@ -86,6 +86,25 @@ async def _run_specialist(state: AgentState, domain: str, client: Any) -> dict[s
     ]
     if rag_context:
         user_parts.append(f"Relevant past patterns:\n{rag_context}")
+
+    feedback_svc = config.get("configurable", {}).get("feedback_example_service")
+    db = config.get("configurable", {}).get("db")
+    repository_id = state.get("repository_id")
+    if feedback_svc and db and repository_id:
+        try:
+            examples = await feedback_svc.get_few_shot_examples(db, repository_id, domain)
+            negatives = await feedback_svc.get_negative_examples(db, repository_id, domain)
+            if examples:
+                user_parts.append("## Good examples from past reviews (accepted by developers):")
+                for ex in examples:
+                    user_parts.append(f"- [{ex.severity}/{ex.category}] {ex.file_path}:{ex.line_number} — {ex.body[:300]}")
+            if negatives:
+                user_parts.append("## DO NOT flag patterns like these (marked as false positives):")
+                for neg in negatives:
+                    user_parts.append(f"- {neg.body[:300]}")
+        except Exception:
+            logger.warning("feedback_injection_failed", domain=domain)
+
     user_parts.append(f"Diff:\n{diff_text[:60_000]}")
     user_content = "\n\n".join(user_parts)
 

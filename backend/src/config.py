@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=["../.env", ".env"], env_file_encoding="utf-8", extra="ignore")
 
     DATABASE_URL: str = "postgresql+asyncpg://agent:agent_dev@localhost:5432/code_review_agent"
     REDIS_URL: str = "redis://localhost:6379"
@@ -30,12 +30,22 @@ class Settings(BaseSettings):
     VOYAGE_MODEL: str = "voyage-code-3"
     VOYAGE_EMBEDDING_DIM: int = 1024
 
+    RESEND_API_KEY: str = ""
+    FROM_EMAIL: str = "reviews@yourapp.com"
+    NOTIFICATIONS_ENABLED: bool = False
+
+    FRONTEND_URL: str = "http://localhost:3000"
+
     AGENT_ENABLED: bool = True
     AGENT_RAG_TOP_K: int = 10
     AGENT_RAG_DEDUP_THRESHOLD: float = 0.05
     AGENT_PLANNER_MODEL: str = "claude-haiku-4-20250514"
     AGENT_SPECIALIST_MODEL: str = "claude-sonnet-4-20250514"
     AGENT_SYNTHESIZER_MODEL: str = "claude-sonnet-4-20250514"
+
+    AGENT_JUDGE_ENABLED: bool = True
+    AGENT_JUDGE_MODEL: str = "claude-haiku-4-20250514"
+    AGENT_JUDGE_THRESHOLD: int = 40
 
 
 settings = Settings()
