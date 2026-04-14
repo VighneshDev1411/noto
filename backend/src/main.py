@@ -35,9 +35,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    origins = ["*"]
+    if settings.ENVIRONMENT == "production" and settings.FRONTEND_URL:
+        origins = [settings.FRONTEND_URL]
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

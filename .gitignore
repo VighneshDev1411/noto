@@ -39,3 +39,4 @@ out/
 *.code-workspace
 
 docker-compose.override.yml
+.logs/
