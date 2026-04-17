@@ -29,6 +29,7 @@ def _make_state(specialist_results: list[SpecialistResult]) -> AgentState:
     return AgentState(
         pr=MagicMock(),
         diff_files=[],
+        repository_id=None,
         rag_context="",
         rag_pattern_ids=[],
         active_domains=[],
@@ -36,6 +37,9 @@ def _make_state(specialist_results: list[SpecialistResult]) -> AgentState:
         specialist_results=specialist_results,
         final_findings=[],
         final_summary="",
+        judge_scores=[],
+        original_finding_count=0,
+        filtered_finding_count=0,
         total_input_tokens=0,
         total_output_tokens=0,
         total_cost_usd=0.0,

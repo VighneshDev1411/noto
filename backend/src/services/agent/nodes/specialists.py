@@ -73,7 +73,9 @@ def _extract_summary(response: Any) -> str:
     return ""
 
 
-async def _run_specialist(state: AgentState, domain: str, client: Any) -> dict[str, object]:
+async def _run_specialist(
+    state: AgentState, domain: str, client: Any, config: RunnableConfig | None = None
+) -> dict[str, object]:
     system_prompt = _DOMAIN_PROMPTS[domain]
     pr = state["pr"]
     diff_text = _format_diff(state["diff_files"])
@@ -87,8 +89,9 @@ async def _run_specialist(state: AgentState, domain: str, client: Any) -> dict[s
     if rag_context:
         user_parts.append(f"Relevant past patterns:\n{rag_context}")
 
-    feedback_svc = config.get("configurable", {}).get("feedback_example_service")
-    db = config.get("configurable", {}).get("db")
+    cfg = config or {}
+    feedback_svc = cfg.get("configurable", {}).get("feedback_example_service")
+    db = cfg.get("configurable", {}).get("db")
     repository_id = state.get("repository_id")
     if feedback_svc and db and repository_id:
         try:
@@ -155,19 +158,19 @@ async def _run_specialist(state: AgentState, domain: str, client: Any) -> dict[s
 
 async def security_specialist(state: AgentState, config: RunnableConfig) -> dict[str, object]:
     client = config.get("configurable", {}).get("anthropic_client")
-    return await _run_specialist(state, "security", client)
+    return await _run_specialist(state, "security", client, config)
 
 
 async def bug_specialist(state: AgentState, config: RunnableConfig) -> dict[str, object]:
     client = config.get("configurable", {}).get("anthropic_client")
-    return await _run_specialist(state, "bug", client)
+    return await _run_specialist(state, "bug", client, config)
 
 
 async def style_specialist(state: AgentState, config: RunnableConfig) -> dict[str, object]:
     client = config.get("configurable", {}).get("anthropic_client")
-    return await _run_specialist(state, "style", client)
+    return await _run_specialist(state, "style", client, config)
 
 
 async def performance_specialist(state: AgentState, config: RunnableConfig) -> dict[str, object]:
     client = config.get("configurable", {}).get("anthropic_client")
-    return await _run_specialist(state, "performance", client)
+    return await _run_specialist(state, "performance", client, config)

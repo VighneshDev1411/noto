@@ -29,6 +29,7 @@ def _make_state(pr: PullRequest | None = None, rag_context: str = "") -> AgentSt
     return AgentState(
         pr=pr or _make_pr(),
         diff_files=[],
+        repository_id=None,
         rag_context=rag_context,
         rag_pattern_ids=[],
         active_domains=[],
@@ -36,6 +37,9 @@ def _make_state(pr: PullRequest | None = None, rag_context: str = "") -> AgentSt
         specialist_results=[],
         final_findings=[],
         final_summary="",
+        judge_scores=[],
+        original_finding_count=0,
+        filtered_finding_count=0,
         total_input_tokens=0,
         total_output_tokens=0,
         total_cost_usd=0.0,
