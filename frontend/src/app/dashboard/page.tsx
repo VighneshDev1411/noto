@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Topbar } from "@/components/layout/topbar";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { RecentReviews } from "@/components/dashboard/recent-reviews";
@@ -12,12 +13,14 @@ import { api } from "@/lib/api";
 import type { MetricsOverview, MetricsTrends, ReviewResponse, RepositoryMetrics } from "@/types/api";
 
 export default function DashboardPage() {
+  const router = useRouter();
   const [overview, setOverview] = useState<MetricsOverview | null>(null);
   const [trends, setTrends] = useState<MetricsTrends | null>(null);
   const [reviews, setReviews] = useState<ReviewResponse[]>([]);
   const [repoMetrics, setRepoMetrics] = useState<RepositoryMetrics[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeReview, setActiveReview] = useState<{ repo?: string; prNumber?: number } | null>(null);
+  const [demoRunning, setDemoRunning] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -53,10 +56,39 @@ export default function DashboardPage() {
     void fetchData();
   }, [fetchData]);
 
+  const runDemo = async () => {
+    setDemoRunning(true);
+    try {
+      const review = await api.post<ReviewResponse>("/demo/run", {});
+      void fetchData();
+      router.push(`/dashboard/reviews/${review.id}`);
+    } catch {
+      setDemoRunning(false);
+    }
+  };
+
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <Topbar title="Overview">
-        <LiveIndicator active={activeReview !== null} repo={activeReview?.repo} prNumber={activeReview?.prNumber} />
+        <div className="flex items-center gap-3">
+          <LiveIndicator active={activeReview !== null} repo={activeReview?.repo} prNumber={activeReview?.prNumber} />
+          <button
+            onClick={runDemo}
+            disabled={demoRunning || activeReview !== null}
+            className="flex items-center gap-2 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {demoRunning ? (
+              <>
+                <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                Agent running…
+              </>
+            ) : (
+              <>
+                ▶ Run Demo Review
+              </>
+            )}
+          </button>
+        </div>
       </Topbar>
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
         <StatsCards data={overview} loading={loading} />
