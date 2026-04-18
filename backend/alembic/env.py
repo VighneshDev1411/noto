@@ -30,7 +30,13 @@ def do_run_migrations(connection):  # type: ignore[no-untyped-def]
 
 
 async def run_migrations_online() -> None:
-    connectable = create_async_engine(settings.DATABASE_URL, pool_pre_ping=True)
+    url = settings.DATABASE_URL
+    connect_args: dict[str, object] = {}
+    if "neon.tech" in url or "ssl=true" in url:
+        import ssl as _ssl
+        connect_args["ssl"] = _ssl.create_default_context()
+    clean_url = url.replace("?ssl=true", "").replace("&ssl=true", "")
+    connectable = create_async_engine(clean_url, pool_pre_ping=True, connect_args=connect_args)
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await connectable.dispose()

@@ -240,7 +240,15 @@ async def seed(db: AsyncSession) -> None:
 
 
 async def main() -> None:
-    engine = create_async_engine(str(settings.DATABASE_URL), echo=False)
+    import ssl as _ssl
+
+    url = str(settings.DATABASE_URL)
+    connect_args: dict[str, object] = {}
+    if "neon.tech" in url or "ssl=true" in url:
+        connect_args["ssl"] = _ssl.create_default_context()
+    url = url.replace("?ssl=true", "").replace("&ssl=true", "")
+
+    engine = create_async_engine(url, echo=False, connect_args=connect_args)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
