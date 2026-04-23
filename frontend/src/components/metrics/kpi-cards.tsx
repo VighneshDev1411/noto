@@ -1,4 +1,4 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { formatCost } from "@/lib/utils";
 import type { MetricsOverview, MetricsFeedback } from "@/types/api";
 
@@ -17,18 +17,18 @@ interface KpiCardProps {
 function KpiCard({ label, value, target, met }: KpiCardProps) {
   return (
     <Card>
-      <CardContent className="pt-5 space-y-2">
-        <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</p>
-        <p className="text-2xl font-bold text-slate-100">{value}</p>
-        <div className="flex items-center gap-1.5">
+      <div className="p-5 pb-[18px]">
+        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500">{label}</p>
+        <p className="mt-2 text-[28px] font-bold leading-none text-slate-100">{value}</p>
+        <div className="mt-2 flex items-center gap-1.5">
           {met !== null && (
-            <span className={`text-xs font-medium ${met ? "text-emerald-400" : "text-amber-400"}`}>
+            <span className={`text-[11px] font-medium ${met ? "text-emerald-400" : "text-amber-400"}`}>
               {met ? "✓ On target" : "↑ Below target"}
             </span>
           )}
-          <span className="text-xs text-slate-600">Target: {target}</span>
+          <span className="text-[11px] text-slate-600">Target: {target}</span>
         </div>
-      </CardContent>
+      </div>
     </Card>
   );
 }

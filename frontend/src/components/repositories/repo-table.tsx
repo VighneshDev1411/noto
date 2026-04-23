@@ -66,25 +66,25 @@ export function RepoTable({ repos, metrics, loading, onUpdated, onDeleted }: Rep
 
   return (
     <div className="rounded-xl border border-slate-800 overflow-hidden">
-      <table className="w-full text-sm">
+      <table className="w-full">
         <thead>
-          <tr className="border-b border-slate-800 bg-slate-900/50">
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Repository</th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Status</th>
-            <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-slate-500">Reviews</th>
-            <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-slate-500">Findings</th>
-            <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-slate-500">Avg Cost</th>
-            <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-slate-500">Added</th>
-            <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-slate-500">Actions</th>
+          <tr className="border-b border-slate-800 bg-slate-900/60">
+            <th className="px-4 py-3 text-left text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">Repository</th>
+            <th className="px-4 py-3 text-left text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">Status</th>
+            <th className="px-4 py-3 text-center text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">Reviews</th>
+            <th className="px-4 py-3 text-center text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">Findings</th>
+            <th className="px-4 py-3 text-center text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">Avg Cost</th>
+            <th className="px-4 py-3 text-left text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">Added</th>
+            <th className="px-4 py-3 text-right text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">Actions</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-800/50 bg-slate-900">
+        <tbody className="divide-y divide-slate-800/50 bg-slate-900/80">
           {repos.map((repo) => {
             const m = metrics?.[repo.id];
             return (
-              <tr key={repo.id} className="transition-colors hover:bg-slate-800/20">
+              <tr key={repo.id} className="transition-colors hover:bg-[#1e293b]">
                 <td className="px-4 py-3">
-                  <span className="font-mono text-slate-300">
+                  <span className="font-mono text-[13px] text-slate-300">
                     {repo.github_owner}/{repo.github_repo}
                   </span>
                 </td>
@@ -98,10 +98,10 @@ export function RepoTable({ repos, metrics, loading, onUpdated, onDeleted }: Rep
                     </Badge>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-center text-slate-300">{m?.review_count ?? "-"}</td>
-                <td className="px-4 py-3 text-center text-slate-300">{m?.total_findings ?? "-"}</td>
-                <td className="px-4 py-3 text-center text-slate-400">{m?.avg_cost_usd != null ? formatCost(m.avg_cost_usd) : "-"}</td>
-                <td className="px-4 py-3 text-xs text-slate-500">{formatDate(repo.created_at)}</td>
+                <td className="px-4 py-3 text-center text-[13px] tabular-nums text-slate-300">{m?.review_count ?? "—"}</td>
+                <td className="px-4 py-3 text-center text-[13px] tabular-nums text-slate-300">{m?.total_findings ?? "—"}</td>
+                <td className="px-4 py-3 text-center font-mono text-[13px] text-slate-400">{m?.avg_cost_usd != null ? formatCost(m.avg_cost_usd) : "—"}</td>
+                <td className="px-4 py-3 text-[11px] text-slate-500">{formatDate(repo.created_at)}</td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-2">
                     <Button

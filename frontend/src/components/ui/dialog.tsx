@@ -34,7 +34,7 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
     >
       <div
         className={cn(
-          "w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-xl",
+          "w-full max-w-md rounded-xl border border-slate-700 bg-[#1e293b] p-6 shadow-xl",
           className
         )}
       >

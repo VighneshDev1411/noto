@@ -8,10 +8,9 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
 } from "recharts";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MetricsTrends } from "@/types/api";
 
@@ -43,20 +42,32 @@ export function TrendChart({ trends, loading }: TrendChartProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Trends — Last 30 Days</CardTitle>
-      </CardHeader>
-      <CardContent>
+      <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-800">
+        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500">Trends — Last 30 Days</p>
+        <div className="flex items-center gap-4">
+          {[
+            { color: "#6366f1", label: "Reviews" },
+            { color: "#f59e0b", label: "Findings" },
+            { color: "#10b981", label: "Cost" },
+          ].map(({ color, label }) => (
+            <div key={label} className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+              <span className="text-[11px] text-slate-500">{label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="px-2 pb-4 pt-2">
         {loading ? (
-          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-[220px] w-full" />
         ) : data.length === 0 ? (
-          <div className="flex h-56 items-center justify-center text-sm text-slate-600">
+          <div className="flex h-[220px] items-center justify-center text-sm text-slate-600">
             No data yet
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={224}>
-            <ComposedChart data={data} margin={{ top: 4, right: 16, left: -24, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+          <ResponsiveContainer width="100%" height={220}>
+            <ComposedChart data={data} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
               <XAxis
                 dataKey="date"
                 tick={{ fill: "#475569", fontSize: 11 }}
@@ -90,9 +101,6 @@ export function TrendChart({ trends, loading }: TrendChartProps) {
                 labelStyle={{ color: "#94a3b8" }}
                 cursor={{ fill: "rgba(99,102,241,0.05)" }}
               />
-              <Legend
-                wrapperStyle={{ fontSize: "12px", color: "#94a3b8", paddingTop: "8px" }}
-              />
               <Bar yAxisId="left" dataKey="reviews" name="Reviews" fill="#6366f1" opacity={0.8} radius={[2, 2, 0, 0]} />
               <Bar yAxisId="left" dataKey="findings" name="Findings" fill="#f59e0b" opacity={0.8} radius={[2, 2, 0, 0]} />
               <Line
@@ -107,7 +115,7 @@ export function TrendChart({ trends, loading }: TrendChartProps) {
             </ComposedChart>
           </ResponsiveContainer>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }

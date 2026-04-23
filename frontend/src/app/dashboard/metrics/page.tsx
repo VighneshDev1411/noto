@@ -39,10 +39,10 @@ export default function MetricsPage() {
     <div className="flex flex-1 flex-col overflow-hidden">
       <Topbar title="Metrics" />
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
-        <div className="flex gap-1 rounded-lg bg-slate-900 p-1 w-fit">
+        <div className="flex gap-1 rounded-lg bg-slate-900/60 border border-slate-800 p-1 w-fit">
           <button
             onClick={() => setTab("overview")}
-            className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+            className={`rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors ${
               tab === "overview"
                 ? "bg-slate-800 text-slate-100"
                 : "text-slate-500 hover:text-slate-300"
@@ -52,7 +52,7 @@ export default function MetricsPage() {
           </button>
           <button
             onClick={() => setTab("accuracy")}
-            className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+            className={`rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors ${
               tab === "accuracy"
                 ? "bg-slate-800 text-slate-100"
                 : "text-slate-500 hover:text-slate-300"
@@ -65,10 +65,8 @@ export default function MetricsPage() {
         {tab === "overview" ? (
           <>
             <KpiCards overview={overview} feedback={feedback} />
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-              <div className="xl:col-span-2">
-                <TrendChart trends={trends} loading={loading} />
-              </div>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <TrendChart trends={trends} loading={loading} />
               <FeedbackChart feedback={feedback} loading={loading} />
             </div>
           </>

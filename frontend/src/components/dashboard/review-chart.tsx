@@ -9,7 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { TrendPoint } from "@/types/api";
 
@@ -19,28 +19,31 @@ interface ReviewChartProps {
 }
 
 export function ReviewChart({ data, loading }: ReviewChartProps) {
+  const days = data.length > 0 ? data.length : 30;
+
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Reviews — Last 30 Days</CardTitle>
-      </CardHeader>
-      <CardContent>
+      <div className="flex items-center justify-between px-5 pt-4 pb-3">
+        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500">Reviews per Day</p>
+        <p className="text-[11px] text-slate-600">Last {days} days</p>
+      </div>
+      <div className="px-2 pb-4">
         {loading ? (
-          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-[180px] w-full" />
         ) : data.length === 0 ? (
-          <div className="flex h-48 items-center justify-center text-sm text-slate-600">
+          <div className="flex h-[180px] items-center justify-center text-sm text-slate-600">
             No review data yet
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height={192}>
-            <AreaChart data={data} margin={{ top: 4, right: 0, left: -24, bottom: 0 }}>
+          <ResponsiveContainer width="100%" height={180}>
+            <AreaChart data={data} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
               <defs>
                 <linearGradient id="reviewGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                  <stop offset="5%" stopColor="#6366f1" stopOpacity={0.25} />
                   <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" vertical={false} />
               <XAxis
                 dataKey="date"
                 tick={{ fill: "#475569", fontSize: 11 }}
@@ -63,6 +66,7 @@ export function ReviewChart({ data, loading }: ReviewChartProps) {
                   color: "#e2e8f0",
                 }}
                 labelStyle={{ color: "#94a3b8" }}
+                itemStyle={{ color: "#818cf8" }}
                 cursor={{ stroke: "#334155" }}
               />
               <Area
@@ -77,7 +81,7 @@ export function ReviewChart({ data, loading }: ReviewChartProps) {
             </AreaChart>
           </ResponsiveContainer>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }

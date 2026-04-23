@@ -11,9 +11,11 @@ from arq.connections import RedisSettings
 from src.api.deps import get_current_user
 from src.config import settings
 from src.database import get_db
+from pydantic import BaseModel
+
 from src.models.autofix import AutoFixPR
 from src.models.repository import Repository
-from src.models.review import Review, ReviewComment
+from src.models.review import Review, ReviewComment, ReviewFeedback
 from src.models.user import User
 from src.schemas.autofix import AutoFixResponse, AutoFixStatusResponse
 from src.schemas.review import ReviewCommentResponse, ReviewResponse
@@ -216,6 +218,57 @@ async def create_autofix(
     await redis.close()  # type: ignore[union-attr]
 
     return AutoFixResponse.model_validate(autofix)
+
+
+class FeedbackRequest(BaseModel):
+    signal: str
+
+
+@router.post("/reviews/{review_id}/comments/{comment_id}/feedback", status_code=status.HTTP_204_NO_CONTENT)
+async def submit_feedback(
+    review_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    body: FeedbackRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> None:
+    valid_signals = {"accepted", "false_positive", "fixed", "dismissed"}
+    if body.signal not in valid_signals:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid signal")
+
+    result = await db.execute(
+        select(ReviewComment).where(ReviewComment.id == comment_id, ReviewComment.review_id == review_id)
+    )
+    comment = result.scalar_one_or_none()
+    if comment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
+
+    review_result = await db.execute(select(Review).where(Review.id == review_id))
+    review = review_result.scalar_one_or_none()
+    if review is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+
+    existing = await db.execute(
+        select(ReviewFeedback).where(
+            ReviewFeedback.review_comment_id == comment_id,
+            ReviewFeedback.review_id == review_id,
+        )
+    )
+    if existing.scalar_one_or_none() is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Feedback already submitted")
+
+    db.add(
+        ReviewFeedback(
+            review_comment_id=comment.id,
+            review_id=review.id,
+            repository_id=review.repository_id,
+            github_comment_id=0,
+            signal=body.signal,
+            feedback_text=None,
+            developer_login=current_user.email,
+        )
+    )
+    await db.commit()
 
 
 @router.get("/reviews/{review_id}/auto-fix", response_model=AutoFixStatusResponse)

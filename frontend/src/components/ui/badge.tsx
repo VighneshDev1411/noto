@@ -1,16 +1,39 @@
 import { cn } from "@/lib/utils";
 import { HTMLAttributes } from "react";
 
+type BadgeVariant =
+  | "default"
+  | "success"
+  | "warning"
+  | "error"
+  | "info"
+  | "severity_critical"
+  | "severity_high"
+  | "severity_medium"
+  | "severity_low"
+  | "status_completed"
+  | "status_failed"
+  | "status_running"
+  | "status_pending";
+
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
-  variant?: "default" | "success" | "warning" | "error" | "info";
+  variant?: BadgeVariant;
 }
 
-const variants = {
-  default: "bg-slate-700/50 text-slate-300 border-slate-600/50",
-  success: "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
-  warning: "bg-amber-500/20 text-amber-400 border-amber-500/30",
-  error: "bg-red-500/20 text-red-400 border-red-500/30",
-  info: "bg-indigo-500/20 text-indigo-400 border-indigo-500/30",
+const variants: Record<BadgeVariant, string> = {
+  default: "bg-slate-800/80 text-slate-400 border-slate-700",
+  success: "bg-emerald-900/30 text-emerald-400 border-emerald-800/40",
+  warning: "bg-amber-900/30 text-amber-400 border-amber-800/40",
+  error: "bg-red-900/30 text-red-400 border-red-800/40",
+  info: "bg-blue-900/30 text-blue-400 border-blue-800/40",
+  severity_critical: "bg-red-900/30 text-red-400 border-red-800/40",
+  severity_high: "bg-orange-900/30 text-orange-400 border-orange-800/40",
+  severity_medium: "bg-amber-900/30 text-amber-400 border-amber-800/40",
+  severity_low: "bg-blue-900/30 text-blue-400 border-blue-800/40",
+  status_completed: "bg-emerald-900/30 text-emerald-400 border-emerald-800/40",
+  status_failed: "bg-red-900/30 text-red-400 border-red-800/40",
+  status_running: "bg-indigo-900/30 text-indigo-400 border-indigo-800/40",
+  status_pending: "bg-slate-800 text-slate-400 border-slate-700",
 };
 
 export function Badge({ className, variant = "default", children, ...props }: BadgeProps) {
