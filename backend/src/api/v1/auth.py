@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database import get_db
 from src.schemas.auth import LoginRequest, SignupRequest, TokenResponse
 from src.services import auth as auth_service
+from src.services.seed import seed_guest_data
 
 router = APIRouter()
 
@@ -57,6 +58,7 @@ async def login(body: LoginRequest, response: Response, db: AsyncSession = Depen
 @router.post("/auth/guest", response_model=TokenResponse)
 async def guest_login(response: Response, db: AsyncSession = Depends(get_db)) -> TokenResponse:
     user = await auth_service.create_guest_user(db)
+    await seed_guest_data(db, user)
 
     access_token = auth_service.create_access_token(str(user.id), is_guest=True)
     refresh_token = auth_service.create_refresh_token_value()
