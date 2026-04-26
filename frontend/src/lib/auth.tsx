@@ -13,22 +13,49 @@ interface AuthState {
   isLoading: boolean;
 }
 
+type BackendStatus = "unknown" | "waking" | "ready" | "error";
+
 interface AuthContextValue extends AuthState {
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string) => Promise<void>;
   loginAsGuest: () => Promise<void>;
   logout: () => void;
+  backendStatus: BackendStatus;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "";
+
+function apiUrl(path: string): string {
+  return `${API_BASE}/api/v1${path}`;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs: number = 60000,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchToken(path: string, body?: object): Promise<string> {
-  const res = await fetch(`/api/v1${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-    credentials: "include",
-  });
+  const res = await fetchWithTimeout(
+    apiUrl(path),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    60000,
+  );
   if (!res.ok) {
     const text = await res.text();
     throw new Error(text || "Authentication failed");
@@ -39,11 +66,38 @@ async function fetchToken(path: string, body?: object): Promise<string> {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AuthState>({ token: null, isLoading: true });
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>("unknown");
 
   useEffect(() => {
     const stored = localStorage.getItem("access_token");
     setState({ token: stored, isLoading: false });
   }, []);
+
+  useEffect(() => {
+    if (state.token) return;
+    let cancelled = false;
+    async function wakeBackend() {
+      setBackendStatus("waking");
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await fetchWithTimeout(
+            apiUrl("/health"),
+            { method: "GET" },
+            30000,
+          );
+          if (!cancelled && res.ok) {
+            setBackendStatus("ready");
+            return;
+          }
+        } catch {
+          if (cancelled) return;
+        }
+      }
+      if (!cancelled) setBackendStatus("error");
+    }
+    wakeBackend();
+    return () => { cancelled = true; };
+  }, [state.token]);
 
   const setToken = useCallback((token: string) => {
     localStorage.setItem("access_token", token);
@@ -71,7 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ ...state, login, signup, loginAsGuest, logout }}>
+    <AuthContext.Provider value={{ ...state, login, signup, loginAsGuest, logout, backendStatus }}>
       {children}
     </AuthContext.Provider>
   );

@@ -16,7 +16,8 @@ export function useSSE(onEvent: (event: SSEEvent) => void): { connected: boolean
     const token = localStorage.getItem("access_token");
     if (!token) return null;
 
-    const es = new EventSource(`/api/v1/events/stream?token=${encodeURIComponent(token)}`);
+    const apiOrigin = process.env.NEXT_PUBLIC_API_URL || "";
+    const es = new EventSource(`${apiOrigin}/api/v1/events/stream?token=${encodeURIComponent(token)}`);
 
     es.onopen = () => setConnected(true);
     es.onerror = () => {

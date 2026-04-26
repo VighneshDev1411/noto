@@ -1,4 +1,5 @@
-const BASE_URL = "/api/v1";
+const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL || "";
+const BASE_URL = `${API_ORIGIN}/api/v1`;
 
 function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -9,7 +10,6 @@ async function refreshToken(): Promise<string | null> {
   try {
     const res = await fetch(`${BASE_URL}/auth/refresh`, {
       method: "POST",
-      credentials: "include",
     });
     if (!res.ok) return null;
     const data = (await res.json()) as { access_token: string };
@@ -35,7 +35,6 @@ async function request<T>(
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
     headers,
-    credentials: "include",
   });
 
   if (res.status === 401 && retry) {

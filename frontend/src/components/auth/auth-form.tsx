@@ -7,13 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export function AuthForm() {
-  const { login, signup, loginAsGuest } = useAuth();
+  const { login, signup, loginAsGuest, backendStatus } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const backendWaking = backendStatus === "waking" || backendStatus === "unknown";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +29,12 @@ export function AuthForm() {
       }
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed");
+      const msg = err instanceof Error ? err.message : "Authentication failed";
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Request timed out — the server may still be starting. Please try again.");
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -40,7 +47,12 @@ export function AuthForm() {
       await loginAsGuest();
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Guest login failed");
+      const msg = err instanceof Error ? err.message : "Guest login failed";
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setError("Request timed out — the server may still be starting. Please try again.");
+      } else {
+        setError(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -54,6 +66,25 @@ export function AuthForm() {
           {mode === "login" ? "Sign in to your account" : "Create a new account"}
         </p>
       </div>
+
+      {backendWaking && (
+        <div className="flex items-center gap-2 rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+          <div className="h-3 w-3 animate-spin rounded-full border border-amber-400/30 border-t-amber-400" />
+          Waking up the server — this may take up to 30 seconds on first visit
+        </div>
+      )}
+
+      {backendStatus === "error" && (
+        <div className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          Backend is unreachable. Login may fail — please try again in a moment.
+        </div>
+      )}
+
+      {backendStatus === "ready" && !error && (
+        <div className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+          Server is ready
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
