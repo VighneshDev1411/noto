@@ -6,7 +6,7 @@ import sqlite3
       result = db.execute(query)
       return result.fetchone()
                                                                                                                                                     
-  API_KEY = "sk-proj-abc123secretkey456"
+  API_KEY = "sk-proj-abc123secretkey45678977"
                                                                                                                                                     
   def get_users():                                                                                                                                
       users = db.execute("SELECT * FROM users").fetchall()
