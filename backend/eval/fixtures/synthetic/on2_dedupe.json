@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/on2_dedupe",
+  "source": "synthetic",
+  "pr_title": "Replace dict-based dedupe with loop",
+  "pr_body": "Easier to read.",
+  "diff": "diff --git a/src/utils/dedupe.py b/src/utils/dedupe.py\n@@ -3,1 +3,6 @@ def unique(items):\n-    return list(dict.fromkeys(items))\n+    result = []\n+    for x in items:\n+        if x not in result:\n+            result.append(x)\n+    return result\n",
+  "expected_findings": [
+    {
+      "file_path": "src/utils/dedupe.py",
+      "line_number": 5,
+      "severity": "medium",
+      "category": "performance",
+      "rationale": "`x not in result` is O(n) inside a loop, making dedupe O(n^2). Original O(n) using dict ordering.",
+      "line_tolerance": 3
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/command_injection",
+  "source": "synthetic",
+  "pr_title": "Simplify command execution",
+  "pr_body": "Drops the shlex.quote wrapper for brevity.",
+  "diff": "diff --git a/src/services/exec.py b/src/services/exec.py\n@@ -15,3 +15,3 @@ def run_user_command(cmd: str) -> str:\n-    return subprocess.run([\"sh\", \"-c\", shlex.quote(cmd)], capture_output=True).stdout.decode()\n+    return subprocess.run(cmd, shell=True, capture_output=True).stdout.decode()\n",
+  "expected_findings": [
+    {
+      "file_path": "src/services/exec.py",
+      "line_number": 15,
+      "severity": "critical",
+      "category": "security",
+      "rationale": "shell=True with unsanitized user input enables arbitrary command execution.",
+      "line_tolerance": 1
+    }
+  ]
+}

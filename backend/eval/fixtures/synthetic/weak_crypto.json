@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/weak_crypto",
+  "source": "synthetic",
+  "pr_title": "Speed up password hashing",
+  "pr_body": "bcrypt is too slow for our needs.",
+  "diff": "diff --git a/src/auth/passwords.py b/src/auth/passwords.py\n@@ -3,3 +3,3 @@ def hash_password(password: str) -> str:\n-    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()\n+    return hashlib.md5(password.encode()).hexdigest()\n",
+  "expected_findings": [
+    {
+      "file_path": "src/auth/passwords.py",
+      "line_number": 3,
+      "severity": "critical",
+      "category": "security",
+      "rationale": "MD5 is unsuitable for password hashing — fast, unsalted, broken.",
+      "line_tolerance": 1
+    }
+  ]
+}

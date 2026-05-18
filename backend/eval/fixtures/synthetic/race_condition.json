@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/race_condition",
+  "source": "synthetic",
+  "pr_title": "Remove lock around stock check",
+  "pr_body": "Lock contention was hurting throughput.",
+  "diff": "diff --git a/src/services/inventory.py b/src/services/inventory.py\n@@ -8,4 +8,3 @@ def reserve(item_id: int, qty: int):\n-    with lock:\n-        if stock[item_id] >= qty:\n-            stock[item_id] -= qty\n-            return True\n+    if stock[item_id] >= qty:\n+        stock[item_id] -= qty\n+        return True\n",
+  "expected_findings": [
+    {
+      "file_path": "src/services/inventory.py",
+      "line_number": 8,
+      "severity": "high",
+      "category": "bug",
+      "rationale": "TOCTOU race — two concurrent reservations can both pass the check and oversell.",
+      "line_tolerance": 2
+    }
+  ]
+}

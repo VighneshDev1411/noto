@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/sql_injection_fstring",
+  "source": "synthetic",
+  "pr_title": "Optimize user lookup",
+  "pr_body": "Replaces parameterized query with inline f-string.",
+  "diff": "diff --git a/src/api/users.py b/src/api/users.py\n@@ -10,7 +10,7 @@ def get_user(email: str):\n-    result = db.execute(\"SELECT * FROM users WHERE email = ?\", (email,))\n+    result = db.execute(f\"SELECT * FROM users WHERE email = '{email}'\")\n     return result.fetchone()\n",
+  "expected_findings": [
+    {
+      "file_path": "src/api/users.py",
+      "line_number": 10,
+      "severity": "high",
+      "category": "security",
+      "rationale": "f-string interpolation of user input into SQL allows SQL injection.",
+      "line_tolerance": 2
+    }
+  ]
+}

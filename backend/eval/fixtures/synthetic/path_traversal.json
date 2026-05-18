@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/path_traversal",
+  "source": "synthetic",
+  "pr_title": "Allow nested upload paths",
+  "pr_body": "Users want to keep their folder structure.",
+  "diff": "diff --git a/src/api/files.py b/src/api/files.py\n@@ -10,4 +10,4 @@ def read_file(filename: str) -> bytes:\n-    safe = os.path.basename(filename)\n-    with open(os.path.join(UPLOAD_DIR, safe), \"rb\") as f:\n+    path = os.path.join(UPLOAD_DIR, filename)\n+    with open(path, \"rb\") as f:\n         return f.read()\n",
+  "expected_findings": [
+    {
+      "file_path": "src/api/files.py",
+      "line_number": 10,
+      "severity": "high",
+      "category": "security",
+      "rationale": "Removing basename() lets ../ sequences escape the upload directory.",
+      "line_tolerance": 2
+    }
+  ]
+}

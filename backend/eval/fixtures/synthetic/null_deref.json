@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/null_deref",
+  "source": "synthetic",
+  "pr_title": "Drop redundant None check",
+  "pr_body": "",
+  "diff": "diff --git a/src/api/orders.py b/src/api/orders.py\n@@ -10,6 +10,4 @@ def get_total(user_id: int):\n-    user = db.get(User, user_id)\n-    if user is None:\n-        return 0\n-    return sum(o.amount for o in user.orders)\n+    user = db.get(User, user_id)\n+    return sum(o.amount for o in user.orders)\n",
+  "expected_findings": [
+    {
+      "file_path": "src/api/orders.py",
+      "line_number": 11,
+      "severity": "high",
+      "category": "bug",
+      "rationale": "db.get can return None; dereferencing .orders raises AttributeError.",
+      "line_tolerance": 2
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/sync_call_in_async",
+  "source": "synthetic",
+  "pr_title": "Fetch user from upstream service",
+  "pr_body": "",
+  "diff": "diff --git a/src/api/users.py b/src/api/users.py\n@@ -10,3 +10,3 @@ async def get_user(user_id: int):\n-    return await db.get(user_id)\n+    return requests.get(f\"http://api/users/{user_id}\").json()\n",
+  "expected_findings": [
+    {
+      "file_path": "src/api/users.py",
+      "line_number": 10,
+      "severity": "high",
+      "category": "performance",
+      "rationale": "Synchronous requests.get inside async def blocks the event loop; use httpx.AsyncClient.",
+      "line_tolerance": 1
+    }
+  ]
+}

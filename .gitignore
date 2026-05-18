@@ -40,3 +40,6 @@ out/
 
 docker-compose.override.yml
 .logs/
+
+backend/eval/snapshots/runs/*_run.json
+!backend/eval/snapshots/runs/baseline_*.json

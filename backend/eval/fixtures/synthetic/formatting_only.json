@@ -1,0 +1,8 @@
+{
+  "id": "synthetic/formatting_only",
+  "source": "synthetic",
+  "pr_title": "Apply ruff format",
+  "pr_body": "Whitespace-only changes.",
+  "diff": "diff --git a/src/utils/format.py b/src/utils/format.py\n@@ -1,2 +1,2 @@\n-def add(a,b):\n-    return a+b\n+def add(a, b):\n+    return a + b\n",
+  "expected_findings": []
+}

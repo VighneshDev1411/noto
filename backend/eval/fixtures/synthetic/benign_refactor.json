@@ -1,0 +1,8 @@
+{
+  "id": "synthetic/benign_refactor",
+  "source": "synthetic",
+  "pr_title": "Rename variable for clarity",
+  "pr_body": "",
+  "diff": "diff --git a/src/utils/helpers.py b/src/utils/helpers.py\n@@ -3,6 +3,6 @@ def format_name(first: str, last: str) -> str:\n-    name = first + \" \" + last\n-    return name\n+    full_name = f\"{first} {last}\"\n+    return full_name\n",
+  "expected_findings": []
+}

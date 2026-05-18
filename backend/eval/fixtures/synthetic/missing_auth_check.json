@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/missing_auth_check",
+  "source": "synthetic",
+  "pr_title": "Remove admin guard on user deletion",
+  "pr_body": "",
+  "diff": "diff --git a/src/api/admin.py b/src/api/admin.py\n@@ -8,7 +8,6 @@ router = APIRouter(prefix=\"/admin\")\n-@router.delete(\"/users/{user_id}\", dependencies=[Depends(require_admin)])\n+@router.delete(\"/users/{user_id}\")\n async def delete_user(user_id: int, db: Session = Depends(get_db)):\n     db.query(User).filter(User.id == user_id).delete()\n",
+  "expected_findings": [
+    {
+      "file_path": "src/api/admin.py",
+      "line_number": 8,
+      "severity": "critical",
+      "category": "security",
+      "rationale": "Admin-only endpoint loses its require_admin dependency, allowing any authenticated user to delete accounts.",
+      "line_tolerance": 2
+    }
+  ]
+}

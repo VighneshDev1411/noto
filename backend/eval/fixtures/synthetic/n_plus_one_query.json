@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/n_plus_one_query",
+  "source": "synthetic",
+  "pr_title": "Refactor order listing",
+  "pr_body": "Removes selectinload eager-loading.",
+  "diff": "diff --git a/src/api/orders.py b/src/api/orders.py\n@@ -5,8 +5,12 @@ def list_orders():\n-    orders = db.query(Order).options(selectinload(Order.items)).all()\n+    orders = db.query(Order).all()\n+    for order in orders:\n+        order.item_names = [item.name for item in db.query(Item).filter_by(order_id=order.id).all()]\n     return orders\n",
+  "expected_findings": [
+    {
+      "file_path": "src/api/orders.py",
+      "line_number": 7,
+      "severity": "high",
+      "category": "performance",
+      "rationale": "Inner db.query inside for-loop is a classic N+1.",
+      "line_tolerance": 3
+    }
+  ]
+}

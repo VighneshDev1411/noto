@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/dead_code_after_return",
+  "source": "synthetic",
+  "pr_title": "Add cleanup steps after main",
+  "pr_body": "",
+  "diff": "diff --git a/src/utils/helpers.py b/src/utils/helpers.py\n@@ -5,1 +5,6 @@ def main():\n-    print(process_data())\n+    print(process_data())\n+    return\n+    cleanup()\n+    log(\"done\")\n+    notify_admin()\n",
+  "expected_findings": [
+    {
+      "file_path": "src/utils/helpers.py",
+      "line_number": 7,
+      "severity": "low",
+      "category": "style",
+      "rationale": "Code after unconditional return is unreachable.",
+      "line_tolerance": 3
+    }
+  ]
+}

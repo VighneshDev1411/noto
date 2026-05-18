@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/bare_except",
+  "source": "synthetic",
+  "pr_title": "Simplify payment error handling",
+  "pr_body": "",
+  "diff": "diff --git a/src/services/payment.py b/src/services/payment.py\n@@ -20,9 +20,9 @@ def charge_card(amount: int, token: str) -> bool:\n-    try:\n-        stripe.Charge.create(amount=amount, source=token)\n-        return True\n-    except stripe.error.StripeError as e:\n-        logger.error(\"stripe_charge_failed\", error=str(e))\n-        return False\n+    try:\n+        stripe.Charge.create(amount=amount, source=token)\n+        return True\n+    except:\n+        return False\n",
+  "expected_findings": [
+    {
+      "file_path": "src/services/payment.py",
+      "line_number": 23,
+      "severity": "high",
+      "category": "bug",
+      "rationale": "Bare except swallows all exceptions including KeyboardInterrupt and loses error context.",
+      "line_tolerance": 2
+    }
+  ]
+}

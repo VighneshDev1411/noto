@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/resource_leak",
+  "source": "synthetic",
+  "pr_title": "Stop using context manager for CSV",
+  "pr_body": "",
+  "diff": "diff --git a/src/io/exporter.py b/src/io/exporter.py\n@@ -3,3 +3,3 @@ def export_rows(rows):\n-    with open(\"out.csv\", \"w\") as f:\n-        for row in rows:\n-            f.write(\",\".join(row) + \"\\n\")\n+    f = open(\"out.csv\", \"w\")\n+    for row in rows:\n+        f.write(\",\".join(row) + \"\\n\")\n",
+  "expected_findings": [
+    {
+      "file_path": "src/io/exporter.py",
+      "line_number": 3,
+      "severity": "medium",
+      "category": "bug",
+      "rationale": "File is opened without being closed — leaks descriptor and risks data loss without flush.",
+      "line_tolerance": 2
+    }
+  ]
+}

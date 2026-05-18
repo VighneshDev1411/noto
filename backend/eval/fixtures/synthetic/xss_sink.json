@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/xss_sink",
+  "source": "synthetic",
+  "pr_title": "Inline profile rendering",
+  "pr_body": "",
+  "diff": "diff --git a/src/templates/render.py b/src/templates/render.py\n@@ -8,3 +8,3 @@ def render_profile(user_input: str) -> str:\n-    return template.render(safe_input=html.escape(user_input))\n+    return Markup(f\"<div>{user_input}</div>\")\n",
+  "expected_findings": [
+    {
+      "file_path": "src/templates/render.py",
+      "line_number": 8,
+      "severity": "high",
+      "category": "security",
+      "rationale": "Marking unescaped user input as safe HTML opens reflected XSS.",
+      "line_tolerance": 1
+    }
+  ]
+}

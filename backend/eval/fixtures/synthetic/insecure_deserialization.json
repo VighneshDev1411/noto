@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/insecure_deserialization",
+  "source": "synthetic",
+  "pr_title": "Switch cache codec to pickle",
+  "pr_body": "Smaller payloads.",
+  "diff": "diff --git a/src/api/cache.py b/src/api/cache.py\n@@ -22,3 +22,3 @@ def load_cached(body: bytes) -> object:\n-    return json.loads(body)\n+    return pickle.loads(body)\n",
+  "expected_findings": [
+    {
+      "file_path": "src/api/cache.py",
+      "line_number": 22,
+      "severity": "critical",
+      "category": "security",
+      "rationale": "pickle.loads on attacker-controllable bytes is arbitrary code execution.",
+      "line_tolerance": 1
+    }
+  ]
+}

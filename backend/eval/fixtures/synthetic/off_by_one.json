@@ -1,0 +1,17 @@
+{
+  "id": "synthetic/off_by_one",
+  "source": "synthetic",
+  "pr_title": "Refactor pagination math",
+  "pr_body": "",
+  "diff": "diff --git a/src/utils/pagination.py b/src/utils/pagination.py\n@@ -5,4 +5,4 @@ def paginate(items, page, size):\n-    start = (page - 1) * size\n-    end = start + size\n-    return items[start:end]\n+    start = page * size\n+    end = start + size + 1\n+    return items[start:end]\n",
+  "expected_findings": [
+    {
+      "file_path": "src/utils/pagination.py",
+      "line_number": 5,
+      "severity": "high",
+      "category": "bug",
+      "rationale": "page * size skips the first page; +1 returns one extra item across page boundaries.",
+      "line_tolerance": 3
+    }
+  ]
+}
