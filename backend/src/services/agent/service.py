@@ -6,6 +6,7 @@ import anthropic
 import structlog
 
 from src.config import settings
+from src.observability import flush_spans, record_run
 from src.services.agent.graph import get_compiled_graph
 
 if TYPE_CHECKING:
@@ -42,6 +43,7 @@ class AgentService:
         diff_files: list[DiffFile],
         db: AsyncSession | None = None,
         repository_id: uuid.UUID | None = None,
+        review_id: uuid.UUID | None = None,
     ) -> ReviewResult:
         from src.schemas.review import ReviewResult
 
@@ -71,11 +73,16 @@ class AgentService:
                 "db": db,
                 "feedback_example_service": self._get_feedback_service(),
                 "repository_id": repository_id,
+                "review_id": review_id,
             }
         }
 
         graph = get_compiled_graph()
-        final_state: AgentState = await graph.ainvoke(initial_state, config=config)  # type: ignore[assignment]
+        async with record_run() as spans:
+            final_state: AgentState = await graph.ainvoke(initial_state, config=config)  # type: ignore[assignment]
+
+        if db is not None and review_id is not None and spans:
+            await flush_spans(db, review_id, spans)
 
         logger.info(
             "agent_review_complete",

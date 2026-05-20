@@ -1,4 +1,5 @@
 from src.models.agent_knowledge import AgentKnowledge
+from src.models.agent_span import AgentSpan
 from src.models.autofix import AutoFixPR
 from src.models.base import Base
 from src.models.eval import EvalResult, EvalRun
@@ -16,6 +17,7 @@ __all__ = [
     "ReviewComment",
     "ReviewFeedback",
     "AgentKnowledge",
+    "AgentSpan",
     "AutoFixPR",
     "EvalRun",
     "EvalResult",

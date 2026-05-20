@@ -4,6 +4,8 @@ import structlog
 from langchain_core.runnables import RunnableConfig
 
 from src.config import settings
+from src.observability import node_span
+from src.observability.tracing import trim_payload
 from src.services.agent.prompts.planner import SYSTEM_PROMPT, build_prompt
 from src.services.agent.state import AgentState
 
@@ -27,53 +29,65 @@ def _diff_summary(state: AgentState) -> str:
 async def planner_node(state: AgentState, config: RunnableConfig) -> dict[str, object]:
     cfg = config.get("configurable", {})
     client = cfg.get("anthropic_client")
+    review_id = cfg.get("review_id")
 
-    if client is None:
-        return {
-            "active_domains": _ALL_DOMAINS,
-            "planner_reasoning": "no client",
-            "total_input_tokens": 0,
-            "total_output_tokens": 0,
-            "total_cost_usd": 0.0,
-        }
+    async with node_span("planner", review_id=review_id) as span:
+        span.set_attribute("noto.input.diff_files", len(state["diff_files"]))
+        span.set_attribute("noto.input.preview", trim_payload(_diff_summary(state)))
 
-    user_content = build_prompt(
-        pr_title=state["pr"].title,
-        pr_body=state["pr"].body,
-        diff_summary=_diff_summary(state),
-        rag_context=state["rag_context"],
-    )
+        if client is None:
+            result: dict[str, object] = {
+                "active_domains": _ALL_DOMAINS,
+                "planner_reasoning": "no client",
+                "total_input_tokens": 0,
+                "total_output_tokens": 0,
+                "total_cost_usd": 0.0,
+            }
+            span.set_attribute("noto.output.preview", "no client (fallback)")
+            return result
 
-    try:
-        response = await client.messages.create(
-            model=settings.AGENT_PLANNER_MODEL,
-            max_tokens=256,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": user_content}],
+        user_content = build_prompt(
+            pr_title=state["pr"].title,
+            pr_body=state["pr"].body,
+            diff_summary=_diff_summary(state),
+            rag_context=state["rag_context"],
         )
-        raw = response.content[0].text if response.content else "{}"
-        data = json.loads(raw)
-        domains = [d for d in data.get("active_domains", []) if d in _ALL_DOMAINS]
-        if not domains:
-            domains = _ALL_DOMAINS
-        reasoning = str(data.get("reasoning", ""))
-        input_tokens = response.usage.input_tokens
-        output_tokens = response.usage.output_tokens
-        cost = (input_tokens * _INPUT_COST + output_tokens * _OUTPUT_COST) / 1_000_000
-        logger.info("planner_selected_domains", domains=domains)
-        return {
-            "active_domains": domains,
-            "planner_reasoning": reasoning,
-            "total_input_tokens": input_tokens,
-            "total_output_tokens": output_tokens,
-            "total_cost_usd": cost,
-        }
-    except Exception:
-        logger.warning("planner_node_failed_falling_back")
-        return {
-            "active_domains": _ALL_DOMAINS,
-            "planner_reasoning": "fallback",
-            "total_input_tokens": 0,
-            "total_output_tokens": 0,
-            "total_cost_usd": 0.0,
-        }
+
+        try:
+            response = await client.messages.create(
+                model=settings.AGENT_PLANNER_MODEL,
+                max_tokens=256,
+                system=SYSTEM_PROMPT,
+                messages=[{"role": "user", "content": user_content}],
+            )
+            raw = response.content[0].text if response.content else "{}"
+            data = json.loads(raw)
+            domains = [d for d in data.get("active_domains", []) if d in _ALL_DOMAINS]
+            if not domains:
+                domains = _ALL_DOMAINS
+            reasoning = str(data.get("reasoning", ""))
+            input_tokens = response.usage.input_tokens
+            output_tokens = response.usage.output_tokens
+            cost = (input_tokens * _INPUT_COST + output_tokens * _OUTPUT_COST) / 1_000_000
+            logger.info("planner_selected_domains", domains=domains)
+            span.set_attribute("noto.tokens.input", input_tokens)
+            span.set_attribute("noto.tokens.output", output_tokens)
+            span.set_attribute("noto.cost_usd", cost)
+            span.set_attribute("noto.output.preview", trim_payload(f"domains={domains}\nreasoning={reasoning}"))
+            return {
+                "active_domains": domains,
+                "planner_reasoning": reasoning,
+                "total_input_tokens": input_tokens,
+                "total_output_tokens": output_tokens,
+                "total_cost_usd": cost,
+            }
+        except Exception:
+            logger.warning("planner_node_failed_falling_back")
+            span.set_attribute("noto.output.preview", "fallback (exception)")
+            return {
+                "active_domains": _ALL_DOMAINS,
+                "planner_reasoning": "fallback",
+                "total_input_tokens": 0,
+                "total_output_tokens": 0,
+                "total_cost_usd": 0.0,
+            }

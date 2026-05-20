@@ -8,6 +8,7 @@ import { AutoFixButton } from "@/components/reviews/autofix-button";
 import { FindingCard } from "@/components/reviews/finding-card";
 import { StatusBadge } from "@/components/reviews/status-badge";
 import { DiffView } from "@/components/reviews/diff-view";
+import { TraceView } from "@/components/reviews/trace-view";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -19,7 +20,7 @@ export default function ReviewDetailPage() {
   const [review, setReview] = useState<ReviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [severityFilter, setSeverityFilter] = useState("all");
-  const [tab, setTab] = useState<"findings" | "diff">("findings");
+  const [tab, setTab] = useState<"findings" | "diff" | "trace">("findings");
 
   const fetchReview = useCallback(async () => {
     try {
@@ -123,6 +124,16 @@ export default function ReviewDetailPage() {
               >
                 Diff View
               </button>
+              <button
+                onClick={() => setTab("trace")}
+                className={`rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors ${
+                  tab === "trace"
+                    ? "bg-slate-800 text-slate-100"
+                    : "text-slate-500 hover:text-slate-300"
+                }`}
+              >
+                Trace
+              </button>
             </div>
 
             {tab === "findings" ? (
@@ -159,8 +170,10 @@ export default function ReviewDetailPage() {
                   )}
                 </div>
               </Card>
-            ) : (
+            ) : tab === "diff" ? (
               <DiffView reviewId={id} />
+            ) : (
+              <TraceView reviewId={id} />
             )}
           </>
         )}

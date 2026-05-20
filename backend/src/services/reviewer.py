@@ -186,6 +186,21 @@ class ReviewerService:
 
         await self._post_pr_summary(repository.github_owner, repository.github_repo, pr, diff_files)
 
+        review = Review(
+            job_id=job.id,
+            repository_id=repository.id,
+            pr_number=job.pr_number,
+            summary=None,
+            status="running",
+            cost_usd=0,
+            input_tokens=0,
+            output_tokens=0,
+            duration_ms=0,
+            head_sha=pr.head_sha,
+        )
+        db.add(review)
+        await db.flush()
+
         chunks = _chunk_diff_files(diff_files)
         all_findings: list[ReviewFinding] = []
         total_input_tokens = 0
@@ -197,7 +212,9 @@ class ReviewerService:
 
         for i, chunk in enumerate(chunks):
             log.info("reviewing_chunk", chunk=i + 1, total_chunks=len(chunks), files=len(chunk))
-            result: ReviewResult = await self._claude.review_diff(pr, chunk, db=db, repository_id=repository.id)
+            result: ReviewResult = await self._claude.review_diff(
+                pr, chunk, db=db, repository_id=repository.id, review_id=review.id
+            )
             all_findings.extend(result.findings)
             total_input_tokens += result.input_tokens
             total_output_tokens += result.output_tokens
@@ -288,22 +305,15 @@ class ReviewerService:
 
         duration_ms = int((time.monotonic() - start_time) * 1000)
 
-        review = Review(
-            job_id=job.id,
-            repository_id=repository.id,
-            pr_number=job.pr_number,
-            summary=summary_text,
-            status="posted",
-            github_review_id=github_review_id,
-            cost_usd=total_cost,
-            input_tokens=total_input_tokens,
-            output_tokens=total_output_tokens,
-            duration_ms=duration_ms,
-            head_sha=pr.head_sha,
-            original_finding_count=total_original_count or None,
-            filtered_finding_count=total_filtered_count or None,
-        )
-        db.add(review)
+        review.summary = summary_text
+        review.status = "posted"
+        review.github_review_id = github_review_id
+        review.cost_usd = total_cost
+        review.input_tokens = total_input_tokens
+        review.output_tokens = total_output_tokens
+        review.duration_ms = duration_ms
+        review.original_finding_count = total_original_count or None
+        review.filtered_finding_count = total_filtered_count or None
         await db.flush()
 
         for finding in all_findings:

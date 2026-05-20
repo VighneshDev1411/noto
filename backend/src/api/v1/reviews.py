@@ -13,12 +13,14 @@ from src.config import settings
 from src.database import get_db
 from pydantic import BaseModel
 
+from src.models.agent_span import AgentSpan
 from src.models.autofix import AutoFixPR
 from src.models.repository import Repository
 from src.models.review import Review, ReviewComment, ReviewFeedback
 from src.models.user import User
 from src.schemas.autofix import AutoFixResponse, AutoFixStatusResponse
 from src.schemas.review import ReviewCommentResponse, ReviewResponse
+from src.schemas.trace import SpanDTO, TraceResponse
 from src.services.github import GitHubService
 from src.services.suggestion import apply_suggestion, parse_suggestion
 from src.utils.diff_parser import parse_diff
@@ -64,6 +66,37 @@ async def get_review(
     if review is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
     return ReviewResponse.model_validate(review)
+
+
+@router.get("/reviews/{review_id}/trace", response_model=TraceResponse)
+async def get_review_trace(
+    review_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TraceResponse:
+    review_result = await db.execute(select(Review).where(Review.id == review_id))
+    review = review_result.scalar_one_or_none()
+    if review is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+
+    spans_result = await db.execute(
+        select(AgentSpan).where(AgentSpan.review_id == review_id).order_by(AgentSpan.started_at.asc())
+    )
+    spans = spans_result.scalars().all()
+
+    total_input = sum(s.input_tokens for s in spans)
+    total_output = sum(s.output_tokens for s in spans)
+    total_cost = sum(float(s.cost_usd) for s in spans)
+    total_duration = review.duration_ms or sum(s.duration_ms for s in spans)
+
+    return TraceResponse(
+        review_id=review_id,
+        total_duration_ms=int(total_duration),
+        total_cost_usd=float(total_cost),
+        total_input_tokens=int(total_input),
+        total_output_tokens=int(total_output),
+        spans=[SpanDTO.model_validate(s) for s in spans],
+    )
 
 
 @router.get("/reviews/{review_id}/diff")

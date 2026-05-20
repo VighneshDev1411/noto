@@ -167,6 +167,21 @@ async def run_demo_review(
 
         diff_files = parse_diff(DEMO_DIFF)
 
+        review = Review(
+            job_id=job.id,
+            repository_id=repo.id,
+            pr_number=DEMO_PR.number,
+            summary=None,
+            status="running",
+            cost_usd=0,
+            input_tokens=0,
+            output_tokens=0,
+            duration_ms=0,
+            head_sha=DEMO_PR.head_sha,
+        )
+        db.add(review)
+        await db.flush()
+
         rag = RAGService(db)
         agent = AgentService(rag_service=rag)
         result = await agent.run_review(
@@ -174,25 +189,19 @@ async def run_demo_review(
             diff_files=diff_files,
             db=db,
             repository_id=repo.id,
+            review_id=review.id,
         )
 
         duration_ms = int((time.monotonic() - start_ms) * 1000)
 
-        review = Review(
-            job_id=job.id,
-            repository_id=repo.id,
-            pr_number=DEMO_PR.number,
-            summary=result.summary,
-            status="completed",
-            cost_usd=result.total_cost_usd,
-            input_tokens=result.total_input_tokens,
-            output_tokens=result.total_output_tokens,
-            duration_ms=duration_ms,
-            head_sha=DEMO_PR.head_sha,
-            original_finding_count=result.original_finding_count,
-            filtered_finding_count=result.filtered_finding_count,
-        )
-        db.add(review)
+        review.summary = result.summary
+        review.status = "completed"
+        review.cost_usd = result.cost_usd
+        review.input_tokens = result.input_tokens
+        review.output_tokens = result.output_tokens
+        review.duration_ms = duration_ms
+        review.original_finding_count = result.original_finding_count
+        review.filtered_finding_count = result.filtered_finding_count
         await db.flush()
 
         for finding in result.findings:
@@ -221,7 +230,7 @@ async def run_demo_review(
             except Exception:
                 logger.warning("demo_sse_publish_failed", event="review_completed")
 
-        logger.info("demo_review_completed", findings=len(result.findings), cost=result.total_cost_usd)
+        logger.info("demo_review_completed", findings=len(result.findings), cost=result.cost_usd)
 
         return ReviewResponse(
             id=review.id,

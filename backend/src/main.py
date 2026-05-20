@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.api.router import api_router
 from src.config import settings
+from src.observability import init_tracing
 from src.workers.settings import WorkerSettings, parse_redis_url
 
 logger = structlog.get_logger()
@@ -18,6 +19,7 @@ logger = structlog.get_logger()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("starting_application")
+    init_tracing()
     try:
         app.state.redis = await create_pool(parse_redis_url(settings.REDIS_URL))
     except Exception:

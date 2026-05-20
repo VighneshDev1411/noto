@@ -135,6 +135,30 @@ export interface AccuracyMetrics {
   top_false_positive_patterns: FalsePositivePattern[];
 }
 
+export interface SpanDTO {
+  id: string;
+  node_name: string;
+  started_at: string;
+  duration_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  status: "ok" | "error";
+  error_message: string | null;
+  input_payload: Record<string, unknown> | null;
+  output_payload: Record<string, unknown> | null;
+  attributes: Record<string, unknown> | null;
+}
+
+export interface TraceResponse {
+  review_id: string;
+  total_duration_ms: number;
+  total_cost_usd: number;
+  total_input_tokens: number;
+  total_output_tokens: number;
+  spans: SpanDTO[];
+}
+
 export interface AutoFixResponse {
   id: string;
   review_id: string;

@@ -4,6 +4,8 @@ import structlog
 from langchain_core.runnables import RunnableConfig
 
 from src.config import settings
+from src.observability import node_span
+from src.observability.tracing import trim_payload
 from src.schemas.review import ReviewFinding
 from src.services.agent.prompts.synthesizer import SYSTEM_PROMPT
 from src.services.agent.state import AgentState, SpecialistResult
@@ -69,14 +71,28 @@ async def _write_summary(findings: list[ReviewFinding], client: Any) -> tuple[st
 
 
 async def synthesizer_node(state: AgentState, config: RunnableConfig) -> dict[str, object]:
-    client = config.get("configurable", {}).get("anthropic_client")
-    deduped = _deduplicate(state["specialist_results"])
-    summary, input_tokens, output_tokens, cost = await _write_summary(deduped, client)
-    logger.info("synthesizer_complete", total_findings=len(deduped))
-    return {
-        "final_findings": deduped,
-        "final_summary": summary,
-        "total_input_tokens": input_tokens,
-        "total_output_tokens": output_tokens,
-        "total_cost_usd": cost,
-    }
+    cfg = config.get("configurable", {})
+    client = cfg.get("anthropic_client")
+    review_id = cfg.get("review_id")
+    async with node_span("synthesizer", review_id=review_id) as span:
+        raw_total = sum(len(r["findings"]) for r in state["specialist_results"])
+        span.set_attribute("noto.input.raw_findings", raw_total)
+        span.set_attribute(
+            "noto.input.preview",
+            trim_payload(_build_findings_json([f for r in state["specialist_results"] for f in r["findings"]])),
+        )
+        deduped = _deduplicate(state["specialist_results"])
+        summary, input_tokens, output_tokens, cost = await _write_summary(deduped, client)
+        logger.info("synthesizer_complete", total_findings=len(deduped))
+        span.set_attribute("noto.tokens.input", input_tokens)
+        span.set_attribute("noto.tokens.output", output_tokens)
+        span.set_attribute("noto.cost_usd", cost)
+        span.set_attribute("noto.synthesizer.deduped_findings", len(deduped))
+        span.set_attribute("noto.output.preview", trim_payload(summary))
+        return {
+            "final_findings": deduped,
+            "final_summary": summary,
+            "total_input_tokens": input_tokens,
+            "total_output_tokens": output_tokens,
+            "total_cost_usd": cost,
+        }

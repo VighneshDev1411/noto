@@ -4,6 +4,8 @@ import structlog
 from langchain_core.runnables import RunnableConfig
 
 from src.config import settings
+from src.observability import node_span
+from src.observability.tracing import trim_payload
 from src.schemas.review import ReviewFinding
 from src.services.agent.prompts import bug, performance, security, style
 from src.services.agent.state import AgentState, SpecialistResult
@@ -76,6 +78,15 @@ def _extract_summary(response: Any) -> str:
 async def _run_specialist(
     state: AgentState, domain: str, client: Any, config: RunnableConfig | None = None
 ) -> dict[str, object]:
+    cfg = config.get("configurable", {}) if config else {}
+    review_id = cfg.get("review_id")
+    async with node_span(f"{domain}_specialist", review_id=review_id) as span:
+        return await _specialist_body(state, domain, client, config, span)
+
+
+async def _specialist_body(
+    state: AgentState, domain: str, client: Any, config: RunnableConfig | None, span: Any
+) -> dict[str, object]:
     system_prompt = _DOMAIN_PROMPTS[domain]
     pr = state["pr"]
     diff_text = _format_diff(state["diff_files"])
@@ -110,6 +121,7 @@ async def _run_specialist(
 
     user_parts.append(f"Diff:\n{diff_text[:60_000]}")
     user_content = "\n\n".join(user_parts)
+    span.set_attribute("noto.input.preview", trim_payload(user_content))
 
     try:
         response = await client.messages.create(
@@ -126,6 +138,17 @@ async def _run_specialist(
         cost = (input_tokens * _INPUT_COST + output_tokens * _OUTPUT_COST) / 1_000_000
         logger.info("specialist_complete", domain=domain, findings=len(findings))
 
+        span.set_attribute("noto.tokens.input", input_tokens)
+        span.set_attribute("noto.tokens.output", output_tokens)
+        span.set_attribute("noto.cost_usd", cost)
+        span.set_attribute("noto.specialist.findings", len(findings))
+        output_preview = "\n".join(
+            f"[{f.severity}] {f.file_path}:{f.line_number} — {f.body[:200]}" for f in findings
+        ) or "(no findings)"
+        if summary:
+            output_preview = f"{summary[:500]}\n\n{output_preview}"
+        span.set_attribute("noto.output.preview", trim_payload(output_preview))
+
         result: SpecialistResult = {
             "domain": domain,
             "findings": findings,
@@ -141,6 +164,7 @@ async def _run_specialist(
         }
     except Exception:
         logger.warning("specialist_node_failed", domain=domain)
+        span.set_attribute("noto.output.preview", "error (fallback)")
         result = {
             "domain": domain,
             "findings": [],
