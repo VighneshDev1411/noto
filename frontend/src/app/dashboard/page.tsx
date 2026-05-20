@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Topbar } from "@/components/layout/topbar";
+import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { StatsCards } from "@/components/dashboard/stats-cards";
 import { RecentReviews } from "@/components/dashboard/recent-reviews";
 import { ReviewChart } from "@/components/dashboard/review-chart";
@@ -69,7 +69,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <Topbar title="Overview">
+      <DashboardNavbar title="Overview">
         <div className="flex items-center gap-3">
           <LiveIndicator active={activeReview !== null} repo={activeReview?.repo} prNumber={activeReview?.prNumber} />
           <button
@@ -89,7 +89,7 @@ export default function DashboardPage() {
             )}
           </button>
         </div>
-      </Topbar>
+      </DashboardNavbar>
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
         <StatsCards data={overview} loading={loading} />
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

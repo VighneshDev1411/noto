@@ -3,8 +3,8 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: "Code Review Agent",
-  description: "Autonomous AI Code Review Dashboard",
+  title: "Noto — Autonomous code review",
+  description: "Autonomous AI code reviews on every pull request — severity-ranked findings, multi-agent reasoning, cost-aware.",
 };
 
 export default function RootLayout({

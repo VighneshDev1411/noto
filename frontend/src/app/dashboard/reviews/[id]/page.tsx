@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { Topbar } from "@/components/layout/topbar";
+import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { AutoFixButton } from "@/components/reviews/autofix-button";
 import { FindingCard } from "@/components/reviews/finding-card";
 import { StatusBadge } from "@/components/reviews/status-badge";
@@ -43,11 +43,11 @@ export default function ReviewDetailPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <Topbar title="Review Detail">
+      <DashboardNavbar title="Review Detail">
         <Link href="/dashboard/reviews" className="text-xs text-slate-500 hover:text-slate-300">
           ← Back to reviews
         </Link>
-      </Topbar>
+      </DashboardNavbar>
 
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
         {loading ? (

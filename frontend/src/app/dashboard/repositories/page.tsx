@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Topbar } from "@/components/layout/topbar";
+import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { RepoTable } from "@/components/repositories/repo-table";
 import { AddRepoDialog } from "@/components/repositories/add-repo-dialog";
 import { Button } from "@/components/ui/button";
@@ -49,14 +49,14 @@ export default function RepositoriesPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <Topbar title="Repositories">
+      <DashboardNavbar title="Repositories">
         <Button size="sm" onClick={() => setDialogOpen(true)}>
           <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
           </svg>
           Add Repository
         </Button>
-      </Topbar>
+      </DashboardNavbar>
 
       <main className="flex-1 overflow-y-auto p-6">
         <RepoTable

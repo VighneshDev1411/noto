@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Topbar } from "@/components/layout/topbar";
+import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { ReviewTable, STATUS_FILTERS, type StatusFilter } from "@/components/reviews/review-table";
 import { api } from "@/lib/api";
 import type { ReviewResponse } from "@/types/api";
@@ -38,7 +38,7 @@ export default function ReviewsPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <Topbar title="Reviews">
+      <DashboardNavbar title="Reviews">
         <div className="flex items-center gap-1">
           {STATUS_FILTERS.map((s) => (
             <button
@@ -57,7 +57,7 @@ export default function ReviewsPage() {
         <span className="text-[12px] text-slate-600 ml-2">
           {filterCount} review{filterCount !== 1 ? "s" : ""}
         </span>
-      </Topbar>
+      </DashboardNavbar>
       <main className="flex-1 overflow-y-auto p-6">
         <ReviewTable
           reviews={reviews}

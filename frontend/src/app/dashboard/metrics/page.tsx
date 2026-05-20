@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Topbar } from "@/components/layout/topbar";
+import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { KpiCards } from "@/components/metrics/kpi-cards";
 import { TrendChart } from "@/components/metrics/trend-chart";
 import { FeedbackChart } from "@/components/metrics/feedback-chart";
@@ -37,7 +37,7 @@ export default function MetricsPage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <Topbar title="Metrics" />
+      <DashboardNavbar title="Metrics" />
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
         <div className="flex gap-1 rounded-lg bg-slate-900/60 border border-slate-800 p-1 w-fit">
           <button

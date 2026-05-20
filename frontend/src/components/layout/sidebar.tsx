@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Logo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
 const navItems = [
@@ -48,13 +49,8 @@ export function Sidebar() {
 
   return (
     <aside className="flex h-screen w-[220px] min-w-[220px] flex-col border-r border-slate-800 bg-[#0d1526]">
-      <div className="flex h-14 min-h-14 items-center gap-2.5 border-b border-slate-800 px-4">
-        <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-indigo-500">
-          <svg className="h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-          </svg>
-        </div>
-        <span className="text-sm font-semibold text-slate-100">Code Review AI</span>
+      <div className="flex h-14 min-h-14 items-center border-b border-slate-800 px-4">
+        <Logo href="/dashboard" size="md" />
       </div>
 
       <nav className="flex flex-1 flex-col gap-0.5 p-2.5">
