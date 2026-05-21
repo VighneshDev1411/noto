@@ -21,9 +21,11 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain[:72], hashed)
 
 
-def create_access_token(user_id: str, is_guest: bool = False) -> str:
+def create_access_token(user_id: str, is_guest: bool = False, email: str | None = None) -> str:
     expire = datetime.now(UTC) + timedelta(minutes=settings.JWT_ACCESS_TOKEN_EXPIRE_MINUTES)
-    payload = {"sub": user_id, "exp": expire, "is_guest": is_guest}
+    payload: dict[str, object] = {"sub": user_id, "exp": expire, "is_guest": is_guest}
+    if email:
+        payload["email"] = email
     return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 

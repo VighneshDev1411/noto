@@ -17,7 +17,7 @@ async def signup(body: SignupRequest, response: Response, db: AsyncSession = Dep
     except IntegrityError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered") from e
 
-    access_token = auth_service.create_access_token(str(user.id))
+    access_token = auth_service.create_access_token(str(user.id), email=user.email)
     refresh_token = auth_service.create_refresh_token_value()
     await auth_service.store_refresh_token(db, user.id, refresh_token)
 
@@ -39,7 +39,7 @@ async def login(body: LoginRequest, response: Response, db: AsyncSession = Depen
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
-    access_token = auth_service.create_access_token(str(user.id))
+    access_token = auth_service.create_access_token(str(user.id), email=user.email)
     refresh_token = auth_service.create_refresh_token_value()
     await auth_service.store_refresh_token(db, user.id, refresh_token)
 
@@ -88,7 +88,7 @@ async def refresh(request: Request, response: Response, db: AsyncSession = Depen
 
     await auth_service.revoke_refresh_token(db, token)
 
-    access_token = auth_service.create_access_token(str(user.id), is_guest=user.is_guest)
+    access_token = auth_service.create_access_token(str(user.id), is_guest=user.is_guest, email=user.email)
     new_refresh = auth_service.create_refresh_token_value()
     await auth_service.store_refresh_token(db, user.id, new_refresh, is_guest=user.is_guest)
 
