@@ -26,7 +26,7 @@ class ReviewJob(UUIDMixin, TimestampMixin, Base):
 class Review(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "reviews"
 
-    job_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("review_jobs.id", ondelete="CASCADE"), nullable=False)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("review_jobs.id", ondelete="CASCADE"), nullable=True)
     repository_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("repositories.id", ondelete="CASCADE"), nullable=False)
     pr_number: Mapped[int] = mapped_column(Integer, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -39,6 +39,7 @@ class Review(UUIDMixin, TimestampMixin, Base):
     head_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
     original_finding_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     filtered_finding_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    input_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     job: Mapped["ReviewJob"] = relationship(back_populates="reviews")
     repository: Mapped["Repository"] = relationship(back_populates="reviews")  # type: ignore[name-defined]  # noqa: F821

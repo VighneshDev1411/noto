@@ -1,7 +1,7 @@
+import contextlib
 import time
 import uuid
 
-import anthropic
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -178,6 +178,11 @@ async def run_demo_review(
             output_tokens=0,
             duration_ms=0,
             head_sha=DEMO_PR.head_sha,
+            input_snapshot={
+                "pr_title": DEMO_PR.title,
+                "pr_body": DEMO_PR.body or "",
+                "raw_diff": DEMO_DIFF,
+            },
         )
         db.add(review)
         await db.flush()
@@ -262,16 +267,14 @@ async def run_demo_review(
 
     except Exception as e:
         if publisher:
-            try:
+            with contextlib.suppress(Exception):
                 await publisher.publish(
                     str(current_user.id),
                     "review_failed",
                     {"repo": "demo/demo-repo", "pr_number": DEMO_PR.number},
                 )
-            except Exception:
-                pass
         logger.error("demo_review_failed", error=str(e))
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)) from e
 
     finally:
         if publisher:

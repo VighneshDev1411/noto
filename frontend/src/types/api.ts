@@ -159,6 +159,27 @@ export interface TraceResponse {
   spans: SpanDTO[];
 }
 
+export interface FindingChange {
+  status: "kept" | "added" | "dropped";
+  file_path: string;
+  line_number: number;
+  severity: string;
+  category: string;
+  body: string;
+}
+
+export interface ReplayResponse {
+  replay_review_id: string;
+  original_finding_count: number;
+  new_finding_count: number;
+  kept: number;
+  added: number;
+  dropped: number;
+  cost_usd: number;
+  duration_ms: number;
+  changes: FindingChange[];
+}
+
 export interface AutoFixResponse {
   id: string;
   review_id: string;

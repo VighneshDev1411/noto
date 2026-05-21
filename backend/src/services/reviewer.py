@@ -197,6 +197,11 @@ class ReviewerService:
             output_tokens=0,
             duration_ms=0,
             head_sha=pr.head_sha,
+            input_snapshot={
+                "pr_title": pr.title,
+                "pr_body": pr.body or "",
+                "raw_diff": raw_diff,
+            },
         )
         db.add(review)
         await db.flush()

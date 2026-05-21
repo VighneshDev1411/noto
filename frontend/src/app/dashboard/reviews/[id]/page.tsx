@@ -9,6 +9,7 @@ import { FindingCard } from "@/components/reviews/finding-card";
 import { StatusBadge } from "@/components/reviews/status-badge";
 import { DiffView } from "@/components/reviews/diff-view";
 import { TraceView } from "@/components/reviews/trace-view";
+import { ReplayButton } from "@/components/reviews/replay-button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -173,7 +174,12 @@ export default function ReviewDetailPage() {
             ) : tab === "diff" ? (
               <DiffView reviewId={id} />
             ) : (
-              <TraceView reviewId={id} />
+              <div className="space-y-4">
+                <div className="flex justify-end">
+                  <ReplayButton reviewId={id} />
+                </div>
+                <TraceView reviewId={id} />
+              </div>
             )}
           </>
         )}
