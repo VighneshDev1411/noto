@@ -1,7 +1,8 @@
 from unittest.mock import AsyncMock, MagicMock
 
 from src.schemas.review import ReviewFinding
-from src.services.agent.nodes.synthesizer import _deduplicate, synthesizer_node
+from src.services.agent.nodes.merge import deduplicate, merge_node
+from src.services.agent.nodes.synthesizer import synthesizer_node
 from src.services.agent.state import AgentState, SpecialistResult
 
 
@@ -25,7 +26,7 @@ def _make_specialist_result(domain: str, findings: list[ReviewFinding]) -> Speci
     )
 
 
-def _make_state(specialist_results: list[SpecialistResult]) -> AgentState:
+def _make_state(specialist_results: list[SpecialistResult], final_findings: list[ReviewFinding] | None = None) -> AgentState:
     return AgentState(
         pr=MagicMock(),
         diff_files=[],
@@ -35,7 +36,7 @@ def _make_state(specialist_results: list[SpecialistResult]) -> AgentState:
         active_domains=[],
         planner_reasoning="",
         specialist_results=specialist_results,
-        final_findings=[],
+        final_findings=final_findings or [],
         final_summary="",
         judge_scores=[],
         original_finding_count=0,
@@ -67,7 +68,7 @@ class TestDeduplicate:
             _make_specialist_result("bug", [_make_finding("auth.py", 5, "low")]),
             _make_specialist_result("security", [_make_finding("auth.py", 5, "critical")]),
         ]
-        deduped = _deduplicate(results)
+        deduped = deduplicate(results)
         assert len(deduped) == 1
         assert deduped[0].severity == "critical"
 
@@ -76,7 +77,7 @@ class TestDeduplicate:
             _make_specialist_result("bug", [_make_finding("auth.py", 5, "high")]),
             _make_specialist_result("security", [_make_finding("auth.py", 10, "critical")]),
         ]
-        deduped = _deduplicate(results)
+        deduped = deduplicate(results)
         assert len(deduped) == 2
 
     def test_sorts_by_severity(self) -> None:
@@ -91,12 +92,12 @@ class TestDeduplicate:
                 ],
             )
         ]
-        deduped = _deduplicate(results)
+        deduped = deduplicate(results)
         severities = [f.severity for f in deduped]
         assert severities == ["critical", "high", "medium", "suggestion"]
 
     def test_empty_results(self) -> None:
-        assert _deduplicate([]) == []
+        assert deduplicate([]) == []
 
     def test_deduplicates_across_multiple_specialists(self) -> None:
         results = [
@@ -104,9 +105,19 @@ class TestDeduplicate:
             _make_specialist_result("bug", [_make_finding("x.py", 1, "medium")]),
             _make_specialist_result("style", [_make_finding("x.py", 1, "low")]),
         ]
-        deduped = _deduplicate(results)
+        deduped = deduplicate(results)
         assert len(deduped) == 1
         assert deduped[0].severity == "high"
+
+
+class TestMergeNode:
+    async def test_deduplicates_specialist_results_into_final_findings(self) -> None:
+        results = [
+            _make_specialist_result("style", [_make_finding("x.py", 1, "low", "style")]),
+            _make_specialist_result("bug", [_make_finding("x.py", 1, "medium"), _make_finding("y.py", 2, "high")]),
+        ]
+        result = await merge_node(_make_state(results))
+        assert [(f.file_path, f.severity) for f in result["final_findings"]] == [("y.py", "high"), ("x.py", "medium")]
 
 
 class TestSynthesizerNode:
@@ -114,31 +125,39 @@ class TestSynthesizerNode:
         client = MagicMock()
         client.messages.create = AsyncMock(return_value=_make_summary_response("Critical SQL injection found."))
 
-        results = [_make_specialist_result("security", [_make_finding("db.py", 10, "critical")])]
-        state = _make_state(results)
+        state = _make_state([], [_make_finding("db.py", 10, "critical")])
         result = await synthesizer_node(state, _make_config(client=client))
 
         assert result["final_summary"] == "Critical SQL injection found."
-        assert len(result["final_findings"]) == 1
+        assert "final_findings" not in result
+
+    async def test_summarizes_judged_findings_not_raw_specialist_output(self) -> None:
+        client = MagicMock()
+        client.messages.create = AsyncMock(return_value=_make_summary_response("Fix the garbled copy."))
+
+        raw = [_make_specialist_result("style", [_make_finding("page.jsx", 219, "low", "style")])]
+        judged = [_make_finding("page.jsx", 219, "medium", "bug")]
+        await synthesizer_node(_make_state(raw, judged), _make_config(client=client))
+
+        prompt = client.messages.create.call_args.kwargs["messages"][0]["content"]
+        assert "[medium/bug] page.jsx:219" in prompt
+        assert "[low/style]" not in prompt
 
     async def test_no_client_produces_fallback_summary(self) -> None:
-        results = [_make_specialist_result("bug", [_make_finding("x.py", 1, "high")])]
-        state = _make_state(results)
+        state = _make_state([], [_make_finding("x.py", 1, "high")])
         result = await synthesizer_node(state, _make_config(client=None))
-        assert isinstance(result["final_summary"], str)
-        assert len(result["final_summary"]) > 0
+        assert "1 critical" not in result["final_summary"]
+        assert "1 high" in result["final_summary"]
 
     async def test_empty_findings_produces_clean_summary(self) -> None:
         state = _make_state([])
         result = await synthesizer_node(state, _make_config(client=None))
         assert "No significant issues" in result["final_summary"]
-        assert result["final_findings"] == []
 
     async def test_accumulates_synthesizer_tokens(self) -> None:
         client = MagicMock()
         client.messages.create = AsyncMock(return_value=_make_summary_response("Good PR."))
-        results = [_make_specialist_result("style", [_make_finding("x.py", 1, "low")])]
-        state = _make_state(results)
+        state = _make_state([], [_make_finding("x.py", 1, "low")])
         result = await synthesizer_node(state, _make_config(client=client))
         assert result["total_input_tokens"] == 50
         assert result["total_output_tokens"] == 100

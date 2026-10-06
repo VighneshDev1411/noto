@@ -16,6 +16,7 @@ logger = structlog.get_logger()
 
 _INPUT_COST = 2.0
 _OUTPUT_COST = 10.0
+_CATEGORIES = {"security", "bug", "style", "performance"}
 
 _DOMAIN_PROMPTS: dict[str, str] = {
     "security": security.SYSTEM_PROMPT,
@@ -54,12 +55,15 @@ def _parse_findings(response: Any, domain: str) -> list[ReviewFinding]:
             suggested_code = str(data.get("suggested_code", "")).strip()
             if suggested_code:
                 body = f"{body}\n\n```suggestion\n{suggested_code}\n```"
+        category = str(data.get("category", ""))
+        if category not in _CATEGORIES:
+            category = domain
         findings.append(
             ReviewFinding(
                 file_path=file_path,
                 line_number=line_number,
                 severity=str(data.get("severity", "low")),
-                category=domain,
+                category=category,
                 body=body,
             )
         )
@@ -75,9 +79,7 @@ def _extract_summary(response: Any) -> str:
     return ""
 
 
-async def _run_specialist(
-    state: AgentState, domain: str, client: Any, config: RunnableConfig | None = None
-) -> dict[str, object]:
+async def _run_specialist(state: AgentState, domain: str, client: Any, config: RunnableConfig | None = None) -> dict[str, object]:
     cfg = config.get("configurable", {}) if config else {}
     review_id = cfg.get("review_id")
     async with node_span(f"{domain}_specialist", review_id=review_id) as span:
@@ -143,9 +145,9 @@ async def _specialist_body(
         span.set_attribute("noto.tokens.output", output_tokens)
         span.set_attribute("noto.cost_usd", cost)
         span.set_attribute("noto.specialist.findings", len(findings))
-        output_preview = "\n".join(
-            f"[{f.severity}] {f.file_path}:{f.line_number} — {f.body[:200]}" for f in findings
-        ) or "(no findings)"
+        output_preview = (
+            "\n".join(f"[{f.severity}] {f.file_path}:{f.line_number} — {f.body[:200]}" for f in findings) or "(no findings)"
+        )
         if summary:
             output_preview = f"{summary[:500]}\n\n{output_preview}"
         span.set_attribute("noto.output.preview", trim_payload(output_preview))

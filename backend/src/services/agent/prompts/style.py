@@ -17,6 +17,8 @@ Severity guidelines — style issues are at most medium, never critical or high:
 - low: noticeable quality issue but not urgent
 - suggestion: improvement that would make code cleaner
 
+If you notice something that makes the program or its rendered output wrong (broken or garbled user-visible text, broken markup, logic errors), do not label it as style. Report it with category "bug": medium when only displayed content is wrong, high when a feature stops working.
+
 Do not flag:
 - Formatting, indentation, or line length (ruff handles this)
 - Things that are purely personal preference with no objective quality impact

@@ -1,4 +1,4 @@
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from langchain_core.runnables import RunnableConfig
@@ -6,19 +6,27 @@ from langchain_core.runnables import RunnableConfig
 from src.config import settings
 from src.observability import node_span
 from src.observability.tracing import trim_payload
+from src.services.agent.nodes.merge import SEVERITY_ORDER, sort_by_severity
 from src.services.agent.prompts.judge import SYSTEM_PROMPT
 from src.services.agent.state import AgentState
 from src.utils.diff_parser import DiffFile
 
+if TYPE_CHECKING:
+    from src.schemas.review import ReviewFinding
+
 logger = structlog.get_logger()
 
-_INPUT_COST = 1.0
-_OUTPUT_COST = 5.0
+_INPUT_COST = 2.0
+_OUTPUT_COST = 10.0
+_CATEGORIES = ["security", "bug", "style", "performance"]
 
 JUDGE_TOOL: list[dict[str, Any]] = [
     {
         "name": "score_findings",
-        "description": "Score each finding with a confidence value 0-100 indicating whether it is valid and actionable.",
+        "description": (
+            "Score each finding with a confidence value 0-100 indicating whether it is valid and actionable, "
+            "and correct its severity or category when the original label is wrong."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {
@@ -37,9 +45,19 @@ JUDGE_TOOL: list[dict[str, Any]] = [
                                 "maximum": 100,
                                 "description": "Confidence score 0-100.",
                             },
+                            "severity": {
+                                "type": "string",
+                                "enum": list(SEVERITY_ORDER),
+                                "description": "Corrected severity. Set only when the original severity is wrong.",
+                            },
+                            "category": {
+                                "type": "string",
+                                "enum": _CATEGORIES,
+                                "description": "Corrected category. Set only when the original category is wrong.",
+                            },
                             "reasoning": {
                                 "type": "string",
-                                "description": "Brief explanation for the score.",
+                                "description": "Brief explanation for the score and any correction.",
                             },
                         },
                         "required": ["finding_index", "confidence"],
@@ -63,6 +81,15 @@ def _extract_hunk_context(diff_files: list[DiffFile], file_path: str, line_numbe
     if target.hunks:
         return "\n".join(line.content for line in target.hunks[0].lines[:30])
     return ""
+
+
+def _describe_score(score: dict[str, object]) -> str:
+    parts = [f"#{score['finding_index']} conf={score['confidence']}"]
+    if "severity_from" in score:
+        parts.append(f"severity {score['severity_from']}->{score['severity']}")
+    if "category_from" in score:
+        parts.append(f"category {score['category_from']}->{score['category']}")
+    return " ".join(parts) + f" — {score['reasoning']}"
 
 
 def _build_judge_prompt(state: AgentState) -> str:
@@ -122,7 +149,7 @@ async def judge_node(state: AgentState, config: RunnableConfig) -> dict[str, obj
         try:
             response = await client.messages.create(
                 model=settings.AGENT_JUDGE_MODEL,
-                max_tokens=2048,
+                max_tokens=16000,
                 system=SYSTEM_PROMPT,
                 tools=JUDGE_TOOL,
                 messages=[{"role": "user", "content": prompt}],
@@ -134,28 +161,44 @@ async def judge_node(state: AgentState, config: RunnableConfig) -> dict[str, obj
 
             scores: list[dict[str, object]] = []
             score_map: dict[int, int] = {}
+            regraded = 0
 
             for block in response.content:
                 if block.type == "tool_use" and block.name == "score_findings":
                     raw_scores = block.input.get("scores", [])
                     for entry in raw_scores:
                         idx = int(entry.get("finding_index", -1))
+                        if not 0 <= idx < len(findings):
+                            continue
                         confidence = int(entry.get("confidence", 0))
-                        reasoning = str(entry.get("reasoning", ""))
-                        if 0 <= idx < len(findings):
-                            score_map[idx] = confidence
-                            scores.append({
-                                "finding_index": idx,
-                                "confidence": confidence,
-                                "reasoning": reasoning,
-                            })
+                        score: dict[str, object] = {
+                            "finding_index": idx,
+                            "confidence": confidence,
+                            "reasoning": str(entry.get("reasoning", "")),
+                        }
+                        finding = findings[idx]
+                        new_severity = entry.get("severity")
+                        if new_severity in SEVERITY_ORDER and new_severity != finding.severity:
+                            score["severity_from"] = finding.severity
+                            score["severity"] = new_severity
+                            finding.severity = new_severity
+                        new_category = entry.get("category")
+                        if new_category in _CATEGORIES and new_category != finding.category:
+                            score["category_from"] = finding.category
+                            score["category"] = new_category
+                            finding.category = new_category
+                        if "severity_from" in score or "category_from" in score:
+                            regraded += 1
+                        score_map[idx] = confidence
+                        scores.append(score)
 
-            filtered: list[object] = []
+            filtered: list[ReviewFinding] = []
             for i, finding in enumerate(findings):
                 confidence = score_map.get(i, 100)
                 finding.confidence_score = confidence
                 if confidence >= threshold:
                     filtered.append(finding)
+            filtered = sort_by_severity(filtered)
 
             filtered_count = len(findings) - len(filtered)
 
@@ -164,6 +207,7 @@ async def judge_node(state: AgentState, config: RunnableConfig) -> dict[str, obj
                 original=len(findings),
                 kept=len(filtered),
                 filtered=filtered_count,
+                regraded=regraded,
                 threshold=threshold,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
@@ -174,10 +218,11 @@ async def judge_node(state: AgentState, config: RunnableConfig) -> dict[str, obj
             span.set_attribute("noto.cost_usd", cost)
             span.set_attribute("noto.judge.kept", len(filtered))
             span.set_attribute("noto.judge.filtered", filtered_count)
+            span.set_attribute("noto.judge.regraded", regraded)
             span.set_attribute("noto.judge.threshold", threshold)
             span.set_attribute(
                 "noto.output.preview",
-                trim_payload("\n".join(f"#{s['finding_index']} conf={s['confidence']} — {s['reasoning']}" for s in scores)),
+                trim_payload("\n".join(_describe_score(s) for s in scores)),
             )
 
             return {

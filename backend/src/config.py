@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     AGENT_SYNTHESIZER_MODEL: str = "claude-sonnet-5-5"
 
     AGENT_JUDGE_ENABLED: bool = True
-    AGENT_JUDGE_MODEL: str = "claude-haiku-4-5"
+    AGENT_JUDGE_MODEL: str = "claude-sonnet-5-5"
     AGENT_JUDGE_THRESHOLD: int = 40
 
 

@@ -57,6 +57,7 @@ def _make_judge_response(scores: list[dict]) -> MagicMock:
 class TestJudgeNode:
     async def test_filters_low_confidence_findings(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.config import settings
+
         monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
         monkeypatch.setattr(settings, "AGENT_JUDGE_THRESHOLD", 40)
 
@@ -66,10 +67,12 @@ class TestJudgeNode:
         ]
         client = MagicMock()
         client.messages.create = AsyncMock(
-            return_value=_make_judge_response([
-                {"finding_index": 0, "confidence": 85, "reasoning": "valid SQL injection"},
-                {"finding_index": 1, "confidence": 20, "reasoning": "stylistic nitpick"},
-            ])
+            return_value=_make_judge_response(
+                [
+                    {"finding_index": 0, "confidence": 85, "reasoning": "valid SQL injection"},
+                    {"finding_index": 1, "confidence": 20, "reasoning": "stylistic nitpick"},
+                ]
+            )
         )
 
         state = _make_state(findings)
@@ -80,8 +83,76 @@ class TestJudgeNode:
         assert len(result["final_findings"]) == 1
         assert result["final_findings"][0].confidence_score == 85
 
+    async def test_applies_severity_and_category_corrections(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from src.config import settings
+
+        monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
+        monkeypatch.setattr(settings, "AGENT_JUDGE_THRESHOLD", 40)
+
+        findings = [
+            _make_finding("page.jsx", 425, "medium", "style"),
+            _make_finding("page.jsx", 219, "low", "style"),
+        ]
+        client = MagicMock()
+        client.messages.create = AsyncMock(
+            return_value=_make_judge_response(
+                [
+                    {"finding_index": 0, "confidence": 82},
+                    {
+                        "finding_index": 1,
+                        "confidence": 88,
+                        "severity": "medium",
+                        "category": "bug",
+                        "reasoning": "garbled user-visible text is a bug",
+                    },
+                ]
+            )
+        )
+
+        result = await judge_node(_make_state(findings), _make_config(client=client))
+
+        regraded = next(f for f in result["final_findings"] if f.line_number == 219)
+        assert (regraded.severity, regraded.category) == ("medium", "bug")
+        untouched = next(f for f in result["final_findings"] if f.line_number == 425)
+        assert (untouched.severity, untouched.category) == ("medium", "style")
+        score = next(s for s in result["judge_scores"] if s["finding_index"] == 1)
+        assert score["severity_from"] == "low"
+        assert score["category_from"] == "style"
+
+    async def test_sorts_by_corrected_severity_and_ignores_invalid_labels(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from src.config import settings
+
+        monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
+        monkeypatch.setattr(settings, "AGENT_JUDGE_THRESHOLD", 40)
+
+        findings = [
+            _make_finding("a.py", 1, "high"),
+            _make_finding("b.py", 2, "low"),
+            _make_finding("c.py", 3, "medium"),
+        ]
+        client = MagicMock()
+        client.messages.create = AsyncMock(
+            return_value=_make_judge_response(
+                [
+                    {"finding_index": 0, "confidence": 90},
+                    {"finding_index": 1, "confidence": 90, "severity": "critical"},
+                    {"finding_index": 2, "confidence": 90, "severity": "urgent", "category": "nonsense"},
+                ]
+            )
+        )
+
+        result = await judge_node(_make_state(findings), _make_config(client=client))
+
+        assert [(f.file_path, f.severity) for f in result["final_findings"]] == [
+            ("b.py", "critical"),
+            ("a.py", "high"),
+            ("c.py", "medium"),
+        ]
+        assert result["final_findings"][2].category == "bug"
+
     async def test_passes_through_when_disabled(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.config import settings
+
         monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", False)
 
         findings = [_make_finding("x.py", 1)]
@@ -94,6 +165,7 @@ class TestJudgeNode:
 
     async def test_passes_through_with_no_client(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.config import settings
+
         monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
 
         findings = [_make_finding("x.py", 1)]
@@ -105,6 +177,7 @@ class TestJudgeNode:
 
     async def test_handles_empty_findings(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.config import settings
+
         monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
 
         state = _make_state([])
@@ -114,16 +187,19 @@ class TestJudgeNode:
 
     async def test_keeps_all_above_threshold(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.config import settings
+
         monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
         monkeypatch.setattr(settings, "AGENT_JUDGE_THRESHOLD", 40)
 
         findings = [_make_finding("a.py", 1), _make_finding("b.py", 2)]
         client = MagicMock()
         client.messages.create = AsyncMock(
-            return_value=_make_judge_response([
-                {"finding_index": 0, "confidence": 90},
-                {"finding_index": 1, "confidence": 75},
-            ])
+            return_value=_make_judge_response(
+                [
+                    {"finding_index": 0, "confidence": 90},
+                    {"finding_index": 1, "confidence": 75},
+                ]
+            )
         )
 
         state = _make_state(findings)
@@ -134,6 +210,7 @@ class TestJudgeNode:
 
     async def test_falls_back_on_api_error(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.config import settings
+
         monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
 
         findings = [_make_finding("x.py", 1)]
@@ -148,14 +225,13 @@ class TestJudgeNode:
 
     async def test_accumulates_judge_costs(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from src.config import settings
+
         monkeypatch.setattr(settings, "AGENT_JUDGE_ENABLED", True)
         monkeypatch.setattr(settings, "AGENT_JUDGE_THRESHOLD", 40)
 
         findings = [_make_finding("a.py", 1)]
         client = MagicMock()
-        client.messages.create = AsyncMock(
-            return_value=_make_judge_response([{"finding_index": 0, "confidence": 90}])
-        )
+        client.messages.create = AsyncMock(return_value=_make_judge_response([{"finding_index": 0, "confidence": 90}]))
 
         state = _make_state(findings)
         result = await judge_node(state, _make_config(client=client))

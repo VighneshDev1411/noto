@@ -179,6 +179,20 @@ class TestSpecialistNode:
         assert len(specialist["findings"]) == 1
         assert specialist["findings"][0].severity == "critical"
 
+    async def test_keeps_model_category_and_falls_back_to_domain(self) -> None:
+        client = MagicMock()
+        client.messages.create = AsyncMock(
+            return_value=_make_tool_response(
+                [
+                    {"file_path": "page.jsx", "line_number": 219, "severity": "medium", "category": "bug", "body": "garbled"},
+                    {"file_path": "page.jsx", "line_number": 425, "severity": "low", "category": "other", "body": "dup"},
+                ]
+            )
+        )
+        result = await _run_specialist(_make_state(), "style", client)
+        categories = [f.category for f in result["specialist_results"][0]["findings"]]
+        assert categories == ["bug", "style"]
+
     async def test_skips_invalid_tool_calls(self) -> None:
         client = MagicMock()
         client.messages.create = AsyncMock(
