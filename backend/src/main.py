@@ -8,6 +8,7 @@ from arq.worker import Worker
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.api.middleware import UnhandledErrorMiddleware
 from src.api.router import api_router
 from src.config import settings
 from src.observability import init_tracing
@@ -67,6 +68,8 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    app.add_middleware(UnhandledErrorMiddleware)
 
     origins = ["*"]
     if settings.ENVIRONMENT == "production" and settings.FRONTEND_URL:

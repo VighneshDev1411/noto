@@ -14,8 +14,8 @@ from src.utils.diff_parser import DiffFile, FileStatus
 
 logger = structlog.get_logger()
 
-_INPUT_COST = 3.0
-_OUTPUT_COST = 15.0
+_INPUT_COST = 2.0
+_OUTPUT_COST = 10.0
 
 _DOMAIN_PROMPTS: dict[str, str] = {
     "security": security.SYSTEM_PROMPT,
@@ -127,6 +127,7 @@ async def _specialist_body(
         response = await client.messages.create(
             model=settings.AGENT_SPECIALIST_MODEL,
             max_tokens=settings.CLAUDE_MAX_TOKENS,
+            output_config={"effort": "medium"},
             system=system_prompt,
             tools=REVIEW_TOOLS,
             messages=[{"role": "user", "content": user_content}],

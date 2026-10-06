@@ -1,7 +1,9 @@
 import asyncio
 import json
 import uuid
+from collections.abc import AsyncIterator
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
@@ -12,6 +14,8 @@ from src.database import get_db
 from src.models.user import User
 from src.services.auth import decode_access_token
 from src.services.events import EventSubscriber
+
+logger = structlog.get_logger()
 
 router = APIRouter()
 
@@ -37,17 +41,24 @@ async def event_stream(
     request: Request,
     current_user: User = Depends(get_user_from_token),
 ) -> StreamingResponse:
-    async def generate():  # type: ignore[no-untyped-def]
+    async def generate() -> AsyncIterator[str]:
         subscriber = EventSubscriber(settings.REDIS_URL)
+        yield ": connected\n\n"
         try:
             async for event in subscriber.subscribe(str(current_user.id)):
                 if await request.is_disconnected():
                     break
+                if event is None:
+                    yield ": heartbeat\n\n"
+                    continue
                 event_type = event.get("event", "message")
                 data = json.dumps(event.get("data", {}))
                 yield f"event: {event_type}\ndata: {data}\n\n"
         except asyncio.CancelledError:
             pass
+        except Exception:
+            logger.exception("event_stream_failed", user_id=str(current_user.id))
+            yield 'event: stream_error\ndata: {"detail": "Live updates unavailable"}\n\n'
         finally:
             await subscriber.close()
 

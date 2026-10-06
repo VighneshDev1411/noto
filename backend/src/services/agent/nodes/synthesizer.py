@@ -13,8 +13,8 @@ from src.services.agent.state import AgentState, SpecialistResult
 logger = structlog.get_logger()
 
 _SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "suggestion": 4}
-_INPUT_COST = 3.0
-_OUTPUT_COST = 15.0
+_INPUT_COST = 2.0
+_OUTPUT_COST = 10.0
 
 
 def _deduplicate(results: list[SpecialistResult]) -> list[ReviewFinding]:
@@ -56,11 +56,12 @@ async def _write_summary(findings: list[ReviewFinding], client: Any) -> tuple[st
     try:
         response = await client.messages.create(
             model=settings.AGENT_SYNTHESIZER_MODEL,
-            max_tokens=512,
+            max_tokens=4096,
+            output_config={"effort": "low"},
             system=SYSTEM_PROMPT,
             messages=[{"role": "user", "content": f"Findings to summarize:\n{findings_text}"}],
         )
-        summary = response.content[0].text.strip() if response.content else ""
+        summary = next((block.text.strip() for block in response.content if block.type == "text"), "")
         input_tokens = response.usage.input_tokens
         output_tokens = response.usage.output_tokens
         cost = (input_tokens * _INPUT_COST + output_tokens * _OUTPUT_COST) / 1_000_000

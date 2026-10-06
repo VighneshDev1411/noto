@@ -1,4 +1,6 @@
 import json
+from collections.abc import AsyncIterator
+from typing import Any
 
 import structlog
 from redis.asyncio import Redis
@@ -23,13 +25,18 @@ class EventSubscriber:
     def __init__(self, redis_url: str) -> None:
         self._redis = Redis.from_url(redis_url)
 
-    async def subscribe(self, user_id: str):  # type: ignore[no-untyped-def]
+    async def subscribe(
+        self, user_id: str, heartbeat_seconds: float = 15.0
+    ) -> AsyncIterator[dict[str, Any] | None]:
         channel = f"user:{user_id}:events"
         pubsub = self._redis.pubsub()
         await pubsub.subscribe(channel)
         try:
-            async for message in pubsub.listen():
-                if message["type"] == "message":
+            while True:
+                message = await pubsub.get_message(ignore_subscribe_messages=True, timeout=heartbeat_seconds)
+                if message is None:
+                    yield None
+                elif message["type"] == "message":
                     yield json.loads(message["data"])
         finally:
             await pubsub.unsubscribe(channel)

@@ -12,8 +12,17 @@ from src.services.agent.state import AgentState
 logger = structlog.get_logger()
 
 _ALL_DOMAINS = ["security", "bug", "style", "performance"]
-_INPUT_COST = 0.25
-_OUTPUT_COST = 1.25
+_PLAN_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "active_domains": {"type": "array", "items": {"type": "string", "enum": _ALL_DOMAINS}},
+        "reasoning": {"type": "string"},
+    },
+    "required": ["active_domains", "reasoning"],
+    "additionalProperties": False,
+}
+_INPUT_COST = 1.0
+_OUTPUT_COST = 5.0
 
 
 def _diff_summary(state: AgentState) -> str:
@@ -56,11 +65,12 @@ async def planner_node(state: AgentState, config: RunnableConfig) -> dict[str, o
         try:
             response = await client.messages.create(
                 model=settings.AGENT_PLANNER_MODEL,
-                max_tokens=256,
+                max_tokens=1024,
                 system=SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": user_content}],
+                output_config={"format": {"type": "json_schema", "schema": _PLAN_SCHEMA}},
             )
-            raw = response.content[0].text if response.content else "{}"
+            raw = next((block.text for block in response.content if block.type == "text"), "{}")
             data = json.loads(raw)
             domains = [d for d in data.get("active_domains", []) if d in _ALL_DOMAINS]
             if not domains:

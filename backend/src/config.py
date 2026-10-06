@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     MAX_DIFF_SIZE_BYTES: int = 100_000
     MAX_FILES_PER_REVIEW: int = 50
 
-    CLAUDE_MODEL: str = "claude-sonnet-4-20250514"
-    CLAUDE_MAX_TOKENS: int = 4096
+    CLAUDE_MODEL: str = "claude-sonnet-5-5"
+    CLAUDE_MAX_TOKENS: int = 16000
 
     VOYAGE_API_KEY: str = ""
     VOYAGE_MODEL: str = "voyage-code-3"
@@ -39,12 +39,12 @@ class Settings(BaseSettings):
     AGENT_ENABLED: bool = True
     AGENT_RAG_TOP_K: int = 10
     AGENT_RAG_DEDUP_THRESHOLD: float = 0.05
-    AGENT_PLANNER_MODEL: str = "claude-haiku-4-20250514"
-    AGENT_SPECIALIST_MODEL: str = "claude-sonnet-4-20250514"
-    AGENT_SYNTHESIZER_MODEL: str = "claude-sonnet-4-20250514"
+    AGENT_PLANNER_MODEL: str = "claude-haiku-4-5"
+    AGENT_SPECIALIST_MODEL: str = "claude-sonnet-5-5"
+    AGENT_SYNTHESIZER_MODEL: str = "claude-sonnet-5-5"
 
     AGENT_JUDGE_ENABLED: bool = True
-    AGENT_JUDGE_MODEL: str = "claude-haiku-4-20250514"
+    AGENT_JUDGE_MODEL: str = "claude-haiku-4-5"
     AGENT_JUDGE_THRESHOLD: int = 40
 
 

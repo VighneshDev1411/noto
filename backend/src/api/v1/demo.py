@@ -13,7 +13,7 @@ from src.models.repository import Repository
 from src.models.review import Review, ReviewComment, ReviewJob
 from src.models.user import User
 from src.schemas.github import PullRequest
-from src.schemas.review import ReviewResponse
+from src.schemas.review import ReviewCommentResponse, ReviewResponse
 from src.services.agent.service import AgentService
 from src.services.events import EventPublisher
 from src.services.rag import RAGService
@@ -105,10 +105,12 @@ DEMO_PR = PullRequest(
 async def _get_or_create_demo_repo(db: AsyncSession, user: User) -> Repository:
     from sqlalchemy import select
 
+    repo_name = f"demo-repo-{str(user.id).split('-')[0]}"
     result = await db.execute(
         select(Repository).where(
             Repository.user_id == user.id,
-            Repository.github_repo == "demo-repo",
+            Repository.github_owner == "demo",
+            Repository.github_repo == repo_name,
         )
     )
     repo = result.scalar_one_or_none()
@@ -118,7 +120,7 @@ async def _get_or_create_demo_repo(db: AsyncSession, user: User) -> Repository:
     repo = Repository(
         user_id=user.id,
         github_owner="demo",
-        github_repo="demo-repo",
+        github_repo=repo_name,
         webhook_secret="demo-secret",
         is_active=True,
     )
@@ -148,7 +150,7 @@ async def run_demo_review(
             {"repo": "demo/demo-repo", "pr_number": DEMO_PR.number},
         )
     except Exception:
-        logger.warning("demo_sse_publish_failed", event="review_started")
+        logger.warning("demo_sse_publish_failed", event_type="review_started")
 
     start_ms = time.monotonic()
 
@@ -187,7 +189,7 @@ async def run_demo_review(
         db.add(review)
         await db.flush()
 
-        rag = RAGService(db)
+        rag = RAGService()
         agent = AgentService(rag_service=rag)
         result = await agent.run_review(
             pr=DEMO_PR,
@@ -224,6 +226,7 @@ async def run_demo_review(
         job.status = "completed"
         await db.commit()
         await db.refresh(review)
+        await db.refresh(review, ["comments"])
 
         if publisher:
             try:
@@ -233,7 +236,7 @@ async def run_demo_review(
                     {"repo": "demo/demo-repo", "pr_number": DEMO_PR.number, "review_id": str(review.id)},
                 )
             except Exception:
-                logger.warning("demo_sse_publish_failed", event="review_completed")
+                logger.warning("demo_sse_publish_failed", event_type="review_completed")
 
         logger.info("demo_review_completed", findings=len(result.findings), cost=result.cost_usd)
 
@@ -250,18 +253,7 @@ async def run_demo_review(
             head_sha=review.head_sha,
             original_finding_count=review.original_finding_count or 0,
             filtered_finding_count=review.filtered_finding_count or 0,
-            comments=[
-                __import__("src.schemas.review", fromlist=["ReviewCommentResponse"]).ReviewCommentResponse(
-                    id=c.id,
-                    file_path=c.file_path,
-                    line_number=c.line_number,
-                    severity=c.severity,
-                    category=c.category,
-                    body=c.body,
-                    confidence_score=c.confidence_score,
-                )
-                for c in review.comments
-            ],
+            comments=[ReviewCommentResponse.model_validate(c) for c in review.comments],
             created_at=review.created_at,
         )
 

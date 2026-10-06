@@ -24,8 +24,8 @@ logger = structlog.get_logger()
 MAX_DIFF_BYTES = 100_000
 MAX_FILES = 50
 
-_PR_SUMMARY_INPUT_COST = 0.25
-_PR_SUMMARY_OUTPUT_COST = 1.25
+_PR_SUMMARY_INPUT_COST = 1.0
+_PR_SUMMARY_OUTPUT_COST = 5.0
 
 
 def _chunk_diff_files(diff_files: list[DiffFile]) -> list[list[DiffFile]]:
@@ -119,7 +119,7 @@ class ReviewerService:
             try:
                 user_content = build_prompt(pr, diff_files, commit_messages)
                 response = await self._anthropic.messages.create(
-                    model="claude-haiku-4-20250514",
+                    model="claude-haiku-4-5",
                     max_tokens=1024,
                     system=SYSTEM_PROMPT,
                     messages=[{"role": "user", "content": user_content}],

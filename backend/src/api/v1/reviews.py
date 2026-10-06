@@ -316,7 +316,7 @@ async def replay_review(
     await db.flush()
 
     start_ms = time.monotonic()
-    rag = RAGService(db)
+    rag = RAGService()
     agent = AgentService(rag_service=rag)
     agent_result = await agent.run_review(
         pr=pr,

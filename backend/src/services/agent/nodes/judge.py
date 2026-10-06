@@ -12,8 +12,8 @@ from src.utils.diff_parser import DiffFile
 
 logger = structlog.get_logger()
 
-_INPUT_COST = 0.80
-_OUTPUT_COST = 4.0
+_INPUT_COST = 1.0
+_OUTPUT_COST = 5.0
 
 JUDGE_TOOL: list[dict[str, Any]] = [
     {
