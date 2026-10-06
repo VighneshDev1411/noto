@@ -43,3 +43,8 @@ docker-compose.override.yml
 
 backend/eval/snapshots/runs/*_run.json
 !backend/eval/snapshots/runs/baseline_*.json
+.vercel
+
+.claude/
+logs.txt
+*.tsbuildinfo
