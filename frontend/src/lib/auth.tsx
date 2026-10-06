@@ -7,6 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { toApiError, toTransportError } from "@/lib/errors";
 
 interface AuthState {
   token: string | null;
@@ -47,18 +48,22 @@ async function fetchWithTimeout(
 }
 
 async function fetchToken(path: string, body?: object): Promise<string> {
-  const res = await fetchWithTimeout(
-    apiUrl(path),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-    },
-    60000,
-  );
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      apiUrl(path),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      },
+      60000,
+    );
+  } catch (err) {
+    throw toTransportError(err);
+  }
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "Authentication failed");
+    throw await toApiError(res);
   }
   const data = (await res.json()) as { access_token: string };
   return data.access_token;

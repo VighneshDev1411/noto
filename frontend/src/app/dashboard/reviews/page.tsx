@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { ReviewTable, STATUS_FILTERS, type StatusFilter } from "@/components/reviews/review-table";
 import { api } from "@/lib/api";
+import { LoadError } from "@/components/ui/load-error";
+import { errorMessage } from "@/lib/errors";
 import type { ReviewResponse } from "@/types/api";
 
 const FILTER_LABELS: Record<StatusFilter, string> = {
@@ -17,12 +19,16 @@ const FILTER_LABELS: Record<StatusFilter, string> = {
 export default function ReviewsPage() {
   const [reviews, setReviews] = useState<ReviewResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const fetchReviews = useCallback(async () => {
+    setLoadError(null);
     try {
       const data = await api.get<ReviewResponse[]>("/reviews?limit=100");
       setReviews(data);
+    } catch (e) {
+      setLoadError(errorMessage(e, "load"));
     } finally {
       setLoading(false);
     }
@@ -59,6 +65,7 @@ export default function ReviewsPage() {
         </span>
       </DashboardNavbar>
       <main className="flex-1 overflow-y-auto p-6">
+        {loadError && <LoadError message={loadError} onRetry={() => void fetchReviews()} className="mb-6" />}
         <ReviewTable
           reviews={reviews}
           loading={loading}

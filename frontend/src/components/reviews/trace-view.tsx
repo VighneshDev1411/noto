@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { LoadError } from "@/components/ui/load-error";
 import { formatCost, formatDuration, formatTokens } from "@/lib/utils";
 import type { TraceResponse } from "@/types/api";
 import { SpanCard } from "./span-card";
@@ -24,8 +26,8 @@ export function TraceView({ reviewId }: TraceViewProps) {
     try {
       const data = await api.get<TraceResponse>(`/reviews/${reviewId}/trace`);
       setTrace(data);
-    } catch {
-      setError("Could not load trace for this review.");
+    } catch (e) {
+      setError(errorMessage(e, "trace"));
     } finally {
       setLoading(false);
     }
@@ -45,12 +47,16 @@ export function TraceView({ reviewId }: TraceViewProps) {
     );
   }
 
-  if (error || !trace) {
+  if (error) {
+    return (
+      <LoadError message={error} onRetry={() => void fetchTrace()} />
+    );
+  }
+
+  if (!trace) {
     return (
       <Card>
-        <div className="px-5 py-10 text-center text-[13px] text-slate-500">
-          {error ?? "No trace available for this review."}
-        </div>
+        <div className="px-5 py-10 text-center text-[13px] text-slate-500">No trace available for this review.</div>
       </Card>
     );
   }

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useToast } from "@/components/ui/toast";
 import type { ReviewCommentResponse, ApplyFixResponse } from "@/types/api";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +31,7 @@ export function FindingCard({ finding, reviewId }: FindingCardProps) {
     : [finding.body, null];
 
   const [applyState, setApplyState] = useState<"idle" | "loading" | "applied" | "error">("idle");
+  const toast = useToast();
   const [feedbackSignal, setFeedbackSignal] = useState<FeedbackSignal | null>(null);
   const [feedbackLoading, setFeedbackLoading] = useState(false);
 
@@ -38,8 +41,9 @@ export function FindingCard({ finding, reviewId }: FindingCardProps) {
     try {
       await api.post<ApplyFixResponse>(`/reviews/${reviewId}/comments/${finding.id}/apply-fix`, {});
       setApplyState("applied");
-    } catch {
+    } catch (err) {
       setApplyState("error");
+      toast.error(errorMessage(err, "applyFix"));
     }
   }
 
@@ -49,6 +53,8 @@ export function FindingCard({ finding, reviewId }: FindingCardProps) {
     try {
       await api.post(`/reviews/${reviewId}/comments/${finding.id}/feedback`, { signal });
       setFeedbackSignal(signal);
+    } catch (err) {
+      toast.error(errorMessage(err, "feedback"));
     } finally {
       setFeedbackLoading(false);
     }
@@ -105,7 +111,7 @@ export function FindingCard({ finding, reviewId }: FindingCardProps) {
                 {applyState === "idle" && "Apply Fix"}
                 {applyState === "loading" && "Applying..."}
                 {applyState === "applied" && "Applied ✓"}
-                {applyState === "error" && "Failed — Retry"}
+                {applyState === "error" && "Retry"}
               </Button>
             )}
           </div>

@@ -1,3 +1,5 @@
+import { toApiError, toTransportError } from "@/lib/errors";
+
 const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL || "";
 const BASE_URL = `${API_ORIGIN}/api/v1`;
 
@@ -32,10 +34,15 @@ async function request<T>(
     ...(options.headers ?? {}),
   };
 
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (err) {
+    throw toTransportError(err);
+  }
 
   if (res.status === 401 && retry) {
     const newToken = await refreshToken();
@@ -48,8 +55,7 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(body || res.statusText);
+    throw await toApiError(res);
   }
 
   if (res.status === 204) return undefined as unknown as T;

@@ -13,6 +13,8 @@ import { ReplayButton } from "@/components/reviews/replay-button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { LoadError } from "@/components/ui/load-error";
+import { ApiError, errorMessage } from "@/lib/errors";
 import { formatDate, formatCost, formatDuration, formatTokens } from "@/lib/utils";
 import type { ReviewResponse } from "@/types/api";
 
@@ -20,13 +22,17 @@ export default function ReviewDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [review, setReview] = useState<ReviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [severityFilter, setSeverityFilter] = useState("all");
   const [tab, setTab] = useState<"findings" | "diff" | "trace">("findings");
 
   const fetchReview = useCallback(async () => {
+    setLoadError(null);
     try {
       const data = await api.get<ReviewResponse>(`/reviews/${id}`);
       setReview(data);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) setLoadError(errorMessage(e, "load"));
     } finally {
       setLoading(false);
     }
@@ -52,15 +58,16 @@ export default function ReviewDetailPage() {
       </DashboardNavbar>
 
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
+        {loadError && <LoadError message={loadError} onRetry={() => void fetchReview()} />}
         {loading ? (
           <div className="space-y-4">
             <Skeleton className="h-32 w-full" />
             <Skeleton className="h-48 w-full" />
           </div>
         ) : !review ? (
-          <div className="flex h-64 items-center justify-center text-slate-500">
-            Review not found
-          </div>
+          loadError ? null : (
+            <div className="flex h-64 items-center justify-center text-slate-500">Review not found</div>
+          )
         ) : (
           <>
             <Card>

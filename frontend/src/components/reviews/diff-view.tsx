@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DiffFile } from "@/components/reviews/diff-file";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { LoadError } from "@/components/ui/load-error";
 import type { ReviewDiffResponse } from "@/types/api";
 
 interface DiffViewProps {
@@ -16,11 +18,13 @@ export function DiffView({ reviewId }: DiffViewProps) {
   const [error, setError] = useState<string | null>(null);
 
   const fetchDiff = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const data = await api.get<ReviewDiffResponse>(`/reviews/${reviewId}/diff`);
       setDiff(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load diff");
+      setError(errorMessage(e, "diff"));
     } finally {
       setLoading(false);
     }
@@ -42,9 +46,7 @@ export function DiffView({ reviewId }: DiffViewProps) {
 
   if (error) {
     return (
-      <div className="rounded-xl border border-red-800/50 bg-red-900/20 p-4 text-sm text-red-400">
-        {error}
-      </div>
+      <LoadError message={error} onRetry={() => void fetchDiff()} />
     );
   }
 

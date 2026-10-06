@@ -10,6 +10,9 @@ import { TopRepos } from "@/components/dashboard/top-repos";
 import { LiveIndicator } from "@/components/dashboard/live-indicator";
 import { useSSE } from "@/lib/sse";
 import { api } from "@/lib/api";
+import { LoadError } from "@/components/ui/load-error";
+import { errorMessage } from "@/lib/errors";
+import { useToast } from "@/components/ui/toast";
 import type { MetricsOverview, MetricsTrends, ReviewResponse, RepositoryMetrics } from "@/types/api";
 
 export default function DashboardPage() {
@@ -19,10 +22,13 @@ export default function DashboardPage() {
   const [reviews, setReviews] = useState<ReviewResponse[]>([]);
   const [repoMetrics, setRepoMetrics] = useState<RepositoryMetrics[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeReview, setActiveReview] = useState<{ repo?: string; prNumber?: number } | null>(null);
   const [demoRunning, setDemoRunning] = useState(false);
+  const toast = useToast();
 
   const fetchData = useCallback(async () => {
+    setLoadError(null);
     try {
       const [ov, tr, rv, rm] = await Promise.all([
         api.get<MetricsOverview>("/metrics/overview"),
@@ -34,6 +40,8 @@ export default function DashboardPage() {
       setTrends(tr);
       setReviews(rv);
       setRepoMetrics(rm);
+    } catch (e) {
+      setLoadError(errorMessage(e, "load"));
     } finally {
       setLoading(false);
     }
@@ -62,8 +70,9 @@ export default function DashboardPage() {
       const review = await api.post<ReviewResponse>("/demo/run", {});
       void fetchData();
       router.push(`/dashboard/reviews/${review.id}`);
-    } catch {
+    } catch (err) {
       setDemoRunning(false);
+      toast.error(errorMessage(err, "demo"));
     }
   };
 
@@ -91,6 +100,7 @@ export default function DashboardPage() {
         </div>
       </DashboardNavbar>
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
+        {loadError && <LoadError message={loadError} onRetry={() => void fetchData()} />}
         <StatsCards data={overview} loading={loading} />
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <ReviewChart data={trends?.reviews_per_day ?? []} loading={loading} />

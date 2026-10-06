@@ -5,19 +5,23 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
+import { errorMessage } from "@/lib/errors";
+import { useToast } from "@/components/ui/toast";
 
 export function CTA() {
   const { token, loginAsGuest } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const toast = useToast();
 
   async function handleGuest() {
     setLoading(true);
     try {
       await loginAsGuest();
       router.push("/dashboard");
-    } catch {
+    } catch (err) {
       setLoading(false);
+      toast.error(errorMessage(err, "guest"));
     }
   }
 

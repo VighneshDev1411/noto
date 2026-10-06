@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useToast } from "@/components/ui/toast";
 import { formatDate, formatCost } from "@/lib/utils";
 import type { RepositoryResponse, RepositoryMetrics } from "@/types/api";
 
@@ -18,6 +20,7 @@ interface RepoTableProps {
 
 export function RepoTable({ repos, metrics, loading, onUpdated, onDeleted }: RepoTableProps) {
   const [actionId, setActionId] = useState<string | null>(null);
+  const toast = useToast();
 
   async function toggleActive(repo: RepositoryResponse) {
     setActionId(repo.id);
@@ -26,6 +29,8 @@ export function RepoTable({ repos, metrics, loading, onUpdated, onDeleted }: Rep
         is_active: !repo.is_active,
       });
       onUpdated(updated);
+    } catch (err) {
+      toast.error(errorMessage(err, "updateRepo"));
     } finally {
       setActionId(null);
     }
@@ -37,6 +42,8 @@ export function RepoTable({ repos, metrics, loading, onUpdated, onDeleted }: Rep
     try {
       await api.delete(`/repositories/${id}`);
       onDeleted(id);
+    } catch (err) {
+      toast.error(errorMessage(err, "removeRepo"));
     } finally {
       setActionId(null);
     }

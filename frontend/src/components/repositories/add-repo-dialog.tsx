@@ -4,7 +4,9 @@ import { useState } from "react";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/alert";
 import { api } from "@/lib/api";
+import { errorMessage, fieldErrors } from "@/lib/errors";
 import type { RepositoryCreate, RepositoryResponse } from "@/types/api";
 
 interface AddRepoDialogProps {
@@ -17,11 +19,18 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
   const [owner, setOwner] = useState("");
   const [repo, setRepo] = useState("");
   const [error, setError] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  function clearErrors() {
+    setError("");
+    setFields({});
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
+    clearErrors();
     setLoading(true);
     try {
       const body: RepositoryCreate = {
@@ -34,7 +43,10 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
       setRepo("");
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add repository");
+      const perField = fieldErrors(err);
+      setFields(perField);
+      setError(Object.keys(perField).length > 0 ? "" : errorMessage(err, "addRepo"));
+      setAttempt((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -48,18 +60,26 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
           label="GitHub Owner"
           placeholder="octocat"
           value={owner}
-          onChange={(e) => setOwner(e.target.value)}
+          onChange={(e) => {
+            setOwner(e.target.value);
+            clearErrors();
+          }}
           required
+          error={fields.github_owner}
         />
         <Input
           id="repo"
           label="Repository Name"
           placeholder="hello-world"
           value={repo}
-          onChange={(e) => setRepo(e.target.value)}
+          onChange={(e) => {
+            setRepo(e.target.value);
+            clearErrors();
+          }}
           required
-          error={error || undefined}
+          error={fields.github_repo}
         />
+        {error && <Alert key={attempt}>{error}</Alert>}
         <p className="text-xs text-slate-500">
           A webhook will be automatically registered on this repository.
         </p>

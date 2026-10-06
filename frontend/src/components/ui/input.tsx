@@ -17,6 +17,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       <input
         id={id}
         ref={ref}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error && id ? `${id}-error` : undefined}
         className={cn(
           "rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-[13px] text-slate-100",
           "placeholder:text-slate-500",
@@ -27,7 +29,11 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         )}
         {...props}
       />
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && (
+        <p id={id ? `${id}-error` : undefined} className="text-xs text-red-400 motion-safe:animate-alert-in">
+          {error}
+        </p>
+      )}
     </div>
   )
 );

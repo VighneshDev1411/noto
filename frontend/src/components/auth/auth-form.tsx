@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Alert } from "@/components/ui/alert";
+import { errorMessage, fieldErrors, type ErrorContext } from "@/lib/errors";
 
 export function AuthForm() {
   const { login, signup, loginAsGuest, backendStatus } = useAuth();
@@ -13,13 +15,27 @@ export function AuthForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  function clearErrors() {
+    setError("");
+    setFields({});
+  }
+
+  function showError(err: unknown, context: ErrorContext) {
+    const perField = fieldErrors(err);
+    setFields(perField);
+    setError(Object.keys(perField).length > 0 ? "" : errorMessage(err, context));
+    setAttempt((n) => n + 1);
+  }
 
   const backendWaking = backendStatus === "waking" || backendStatus === "unknown";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError("");
+    clearErrors();
     setLoading(true);
     try {
       if (mode === "login") {
@@ -29,30 +45,20 @@ export function AuthForm() {
       }
       router.push("/dashboard");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Authentication failed";
-      if (err instanceof DOMException && err.name === "AbortError") {
-        setError("Request timed out — the server may still be starting. Please try again.");
-      } else {
-        setError(msg);
-      }
+      showError(err, mode);
     } finally {
       setLoading(false);
     }
   }
 
   async function handleGuest() {
-    setError("");
+    clearErrors();
     setLoading(true);
     try {
       await loginAsGuest();
       router.push("/dashboard");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Guest login failed";
-      if (err instanceof DOMException && err.name === "AbortError") {
-        setError("Request timed out — the server may still be starting. Please try again.");
-      } else {
-        setError(msg);
-      }
+      showError(err, "guest");
     } finally {
       setLoading(false);
     }
@@ -68,23 +74,19 @@ export function AuthForm() {
       </div>
 
       {backendWaking && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-          <div className="h-3 w-3 animate-spin rounded-full border border-amber-400/30 border-t-amber-400" />
-          Waking up the server — this may take up to 30 seconds on first visit
-        </div>
+        <Alert
+          variant="warning"
+          icon={<span className="block h-3.5 w-3.5 animate-spin rounded-full border border-amber-400/30 border-t-amber-400" />}
+        >
+          Waking up the server. This can take up to 30 seconds on the first visit.
+        </Alert>
       )}
 
-      {backendStatus === "error" && (
-        <div className="rounded-md border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-300">
-          Backend is unreachable. Login may fail — please try again in a moment.
-        </div>
+      {backendStatus === "error" && !error && (
+        <Alert variant="warning">We can&apos;t reach the server right now. Signing in may fail, so try again in a moment.</Alert>
       )}
 
-      {backendStatus === "ready" && !error && (
-        <div className="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
-          Server is ready
-        </div>
-      )}
+      {backendStatus === "ready" && !error && <Alert variant="success">Server is ready</Alert>}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
@@ -93,9 +95,13 @@ export function AuthForm() {
           label="Email"
           placeholder="you@example.com"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (error || fields.email) clearErrors();
+          }}
           required
           autoComplete="email"
+          error={fields.email}
         />
         <Input
           id="password"
@@ -103,11 +109,15 @@ export function AuthForm() {
           label="Password"
           placeholder="••••••••"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (error || fields.password) clearErrors();
+          }}
           required
           autoComplete={mode === "login" ? "current-password" : "new-password"}
-          error={error || undefined}
+          error={fields.password}
         />
+        {error && <Alert key={attempt}>{error}</Alert>}
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? "Loading…" : mode === "login" ? "Sign in" : "Create account"}
         </Button>
@@ -132,7 +142,7 @@ export function AuthForm() {
           type="button"
           onClick={() => {
             setMode(mode === "login" ? "signup" : "login");
-            setError("");
+            clearErrors();
           }}
           className="text-indigo-400 hover:text-indigo-300 hover:underline"
         >

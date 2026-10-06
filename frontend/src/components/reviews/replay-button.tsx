@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useToast } from "@/components/ui/toast";
 import type { ReplayResponse } from "@/types/api";
 import { ReplayDiff } from "./replay-diff";
 
@@ -15,12 +17,11 @@ type ReplayState = "idle" | "loading" | "done" | "failed";
 export function ReplayButton({ reviewId }: ReplayButtonProps) {
   const [state, setState] = useState<ReplayState>("idle");
   const [result, setResult] = useState<ReplayResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const toast = useToast();
 
   async function handleReplay() {
     setState("loading");
-    setError(null);
     try {
       const data = await api.post<ReplayResponse>(`/reviews/${reviewId}/replay`, {});
       setResult(data);
@@ -28,7 +29,7 @@ export function ReplayButton({ reviewId }: ReplayButtonProps) {
       setModalOpen(true);
     } catch (e) {
       setState("failed");
-      setError(e instanceof Error ? e.message : "Replay failed");
+      toast.error(errorMessage(e, "replay"));
     }
   }
 
@@ -63,7 +64,6 @@ export function ReplayButton({ reviewId }: ReplayButtonProps) {
             View diff ({result.added} added · {result.dropped} dropped)
           </button>
         )}
-        {error && <span className="text-[10px] text-red-400">{error}</span>}
       </div>
 
       {result && (

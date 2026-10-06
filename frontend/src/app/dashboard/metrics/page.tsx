@@ -7,6 +7,8 @@ import { TrendChart } from "@/components/metrics/trend-chart";
 import { FeedbackChart } from "@/components/metrics/feedback-chart";
 import { AccuracyTab } from "@/components/metrics/accuracy-tab";
 import { api } from "@/lib/api";
+import { LoadError } from "@/components/ui/load-error";
+import { errorMessage } from "@/lib/errors";
 import type { MetricsOverview, MetricsTrends, MetricsFeedback } from "@/types/api";
 
 export default function MetricsPage() {
@@ -14,9 +16,11 @@ export default function MetricsPage() {
   const [trends, setTrends] = useState<MetricsTrends | null>(null);
   const [feedback, setFeedback] = useState<MetricsFeedback | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<"overview" | "accuracy">("overview");
 
   const fetchData = useCallback(async () => {
+    setLoadError(null);
     try {
       const [ov, tr, fb] = await Promise.all([
         api.get<MetricsOverview>("/metrics/overview"),
@@ -26,6 +30,8 @@ export default function MetricsPage() {
       setOverview(ov);
       setTrends(tr);
       setFeedback(fb);
+    } catch (e) {
+      setLoadError(errorMessage(e, "load"));
     } finally {
       setLoading(false);
     }
@@ -39,6 +45,7 @@ export default function MetricsPage() {
     <div className="flex flex-1 flex-col overflow-hidden">
       <DashboardNavbar title="Metrics" />
       <main className="flex-1 overflow-y-auto p-6 space-y-6">
+        {loadError && <LoadError message={loadError} onRetry={() => void fetchData()} />}
         <div className="flex gap-1 rounded-lg bg-slate-900/60 border border-slate-800 p-1 w-fit">
           <button
             onClick={() => setTab("overview")}

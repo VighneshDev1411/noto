@@ -6,15 +6,19 @@ import { RepoTable } from "@/components/repositories/repo-table";
 import { AddRepoDialog } from "@/components/repositories/add-repo-dialog";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { LoadError } from "@/components/ui/load-error";
+import { errorMessage } from "@/lib/errors";
 import type { RepositoryResponse, RepositoryMetrics } from "@/types/api";
 
 export default function RepositoriesPage() {
   const [repos, setRepos] = useState<RepositoryResponse[]>([]);
   const [metrics, setMetrics] = useState<Record<string, RepositoryMetrics>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
+    setLoadError(null);
     try {
       const [repoData, metricsData] = await Promise.all([
         api.get<RepositoryResponse[]>("/repositories"),
@@ -26,6 +30,8 @@ export default function RepositoriesPage() {
         map[m.repository_id] = m;
       }
       setMetrics(map);
+    } catch (e) {
+      setLoadError(errorMessage(e, "load"));
     } finally {
       setLoading(false);
     }
@@ -59,6 +65,7 @@ export default function RepositoriesPage() {
       </DashboardNavbar>
 
       <main className="flex-1 overflow-y-auto p-6">
+        {loadError && <LoadError message={loadError} onRetry={() => void fetchData()} className="mb-6" />}
         <RepoTable
           repos={repos}
           metrics={metrics}

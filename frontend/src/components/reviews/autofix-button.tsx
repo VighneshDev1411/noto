@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
+import { useToast } from "@/components/ui/toast";
 import type { AutoFixResponse } from "@/types/api";
 
 interface AutoFixButtonProps {
@@ -14,22 +16,30 @@ type AutoFixState = "idle" | "loading" | "pending" | "creating" | "created" | "f
 export function AutoFixButton({ reviewId }: AutoFixButtonProps) {
   const [state, setState] = useState<AutoFixState>("idle");
   const [fixUrl, setFixUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [applied, setApplied] = useState(0);
   const [total, setTotal] = useState(0);
+  const toast = useToast();
+  const stateRef = useRef<AutoFixState>("idle");
+
+  const updateState = useCallback((next: AutoFixState) => {
+    stateRef.current = next;
+    setState(next);
+  }, []);
 
   const checkStatus = useCallback(async () => {
     try {
       const data = await api.get<AutoFixResponse>(`/reviews/${reviewId}/auto-fix`);
-      setState(data.status as AutoFixState);
+      const next = data.status as AutoFixState;
+      const wasRunning = stateRef.current === "pending" || stateRef.current === "creating";
+      if (wasRunning && next === "failed") toast.error(errorMessage(null, "autofix"));
+      updateState(next);
       setFixUrl(data.fix_pr_url);
       setApplied(data.applied_count);
       setTotal(data.findings_count);
-      if (data.error_message) setError(data.error_message);
     } catch {
-      // no auto-fix exists yet
+      return;
     }
-  }, [reviewId]);
+  }, [reviewId, toast, updateState]);
 
   useEffect(() => {
     void checkStatus();
@@ -42,14 +52,13 @@ export function AutoFixButton({ reviewId }: AutoFixButtonProps) {
   }, [state, checkStatus]);
 
   async function handleCreate() {
-    setState("loading");
-    setError(null);
+    updateState("loading");
     try {
       const data = await api.post<AutoFixResponse>(`/reviews/${reviewId}/auto-fix`, {});
-      setState(data.status as AutoFixState);
+      updateState(data.status as AutoFixState);
     } catch (e) {
-      setState("failed");
-      setError(e instanceof Error ? e.message : "Failed to create auto-fix");
+      updateState("failed");
+      toast.error(errorMessage(e, "autofix"));
     }
   }
 
@@ -91,7 +100,6 @@ export function AutoFixButton({ reviewId }: AutoFixButtonProps) {
       >
         {state === "failed" ? "Retry Auto-Fix" : "Generate Fix PR"}
       </Button>
-      {error && <span className="text-[10px] text-red-400">{error}</span>}
     </div>
   );
 }
