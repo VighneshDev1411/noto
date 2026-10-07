@@ -1,0 +1,7 @@
+{
+  "name": "noto-railway-config",
+  "private": true,
+  "dependencies": {
+    "railway": "^3.13.0"
+  }
+}
