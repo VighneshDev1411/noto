@@ -9,8 +9,8 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 const sections = [
-  { href: "#features", label: "Features" },
-  { href: "#how-it-works", label: "How it works" },
+  { href: "/#features", label: "Features" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "https://github.com/VighneshDev1411/noto", label: "GitHub", external: true },
 ];
 
