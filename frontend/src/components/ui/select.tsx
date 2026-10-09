@@ -9,7 +9,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, label, id, children, ...props }, ref) => (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={id} className="text-sm font-medium text-slate-300">
+        <label htmlFor={id} className="text-sm font-medium text-ink">
           {label}
         </label>
       )}
@@ -17,8 +17,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         id={id}
         ref={ref}
         className={cn(
-          "rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100",
-          "focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500",
+          "h-10 rounded-xl border border-line-strong bg-surface px-3.5 text-sm text-ink transition-colors",
+          "focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent-soft",
           "disabled:cursor-not-allowed disabled:opacity-50",
           className
         )}

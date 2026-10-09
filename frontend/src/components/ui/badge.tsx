@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import { HTMLAttributes } from "react";
 
-type BadgeVariant =
+export type BadgeVariant =
   | "default"
   | "success"
   | "warning"
@@ -21,26 +21,41 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variants: Record<BadgeVariant, string> = {
-  default: "bg-slate-800/80 text-slate-400 border-slate-700",
-  success: "bg-emerald-900/30 text-emerald-400 border-emerald-800/40",
-  warning: "bg-amber-900/30 text-amber-400 border-amber-800/40",
-  error: "bg-red-900/30 text-red-400 border-red-800/40",
-  info: "bg-blue-900/30 text-blue-400 border-blue-800/40",
-  severity_critical: "bg-red-900/30 text-red-400 border-red-800/40",
-  severity_high: "bg-orange-900/30 text-orange-400 border-orange-800/40",
-  severity_medium: "bg-amber-900/30 text-amber-400 border-amber-800/40",
-  severity_low: "bg-blue-900/30 text-blue-400 border-blue-800/40",
-  status_completed: "bg-emerald-900/30 text-emerald-400 border-emerald-800/40",
-  status_failed: "bg-red-900/30 text-red-400 border-red-800/40",
-  status_running: "bg-indigo-900/30 text-indigo-400 border-indigo-800/40",
-  status_pending: "bg-slate-800 text-slate-400 border-slate-700",
+  default: "border-line bg-surface text-ink-2",
+  success: "border-transparent bg-success-bg text-success-fg",
+  warning: "border-transparent bg-high-bg text-high-fg",
+  error: "border-transparent bg-critical-bg text-critical-fg",
+  info: "border-transparent bg-accent-soft text-accent",
+  severity_critical: "border-transparent bg-critical-bg text-critical-fg",
+  severity_high: "border-transparent bg-high-bg text-high-fg",
+  severity_medium: "border-transparent bg-medium-bg text-medium-fg",
+  severity_low: "border-transparent bg-low-bg text-low-fg",
+  status_completed: "border-transparent bg-success-bg text-success-fg",
+  status_failed: "border-transparent bg-critical-bg text-critical-fg",
+  status_running: "border-transparent bg-accent-soft text-accent",
+  status_pending: "border-transparent bg-accent-soft text-accent",
 };
+
+export function severityVariant(severity: string): BadgeVariant {
+  switch (severity.toLowerCase()) {
+    case "critical":
+      return "severity_critical";
+    case "high":
+      return "severity_high";
+    case "medium":
+      return "severity_medium";
+    case "low":
+      return "severity_low";
+    default:
+      return "default";
+  }
+}
 
 export function Badge({ className, variant = "default", children, ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium leading-none",
         variants[variant],
         className
       )}

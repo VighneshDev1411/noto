@@ -34,29 +34,25 @@ export function formatTokens(n: number | null): string {
 export function severityColor(severity: string): string {
   switch (severity.toLowerCase()) {
     case "critical":
-      return "bg-red-500/20 text-red-400 border-red-500/30";
+      return "bg-critical-bg text-critical-fg";
     case "high":
-      return "bg-orange-500/20 text-orange-400 border-orange-500/30";
+      return "bg-high-bg text-high-fg";
     case "medium":
-      return "bg-amber-500/20 text-amber-400 border-amber-500/30";
+      return "bg-medium-bg text-medium-fg";
     case "low":
-      return "bg-blue-500/20 text-blue-400 border-blue-500/30";
+      return "bg-low-bg text-low-fg";
     default:
-      return "bg-slate-500/20 text-slate-400 border-slate-500/30";
+      return "bg-bg text-ink-2";
   }
 }
 
 export function statusColor(status: string): string {
   switch (status.toLowerCase()) {
     case "completed":
-      return "bg-emerald-500/20 text-emerald-400 border-emerald-500/30";
+      return "bg-success-bg text-success-fg";
     case "failed":
-      return "bg-red-500/20 text-red-400 border-red-500/30";
-    case "running":
-      return "bg-indigo-500/20 text-indigo-400 border-indigo-500/30";
-    case "pending":
-      return "bg-slate-500/20 text-slate-400 border-slate-500/30";
+      return "bg-critical-bg text-critical-fg";
     default:
-      return "bg-slate-500/20 text-slate-400 border-slate-500/30";
+      return "bg-accent-soft text-accent";
   }
 }

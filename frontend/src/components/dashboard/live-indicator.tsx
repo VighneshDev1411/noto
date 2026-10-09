@@ -7,15 +7,13 @@ interface LiveIndicatorProps {
 }
 
 export function LiveIndicator({ active, repo, prNumber }: LiveIndicatorProps) {
-  if (!active) return null;
-
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-indigo-500/10 px-3 py-1.5 text-xs text-indigo-400">
-      <span className="relative flex h-2 w-2">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-75" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-500" />
-      </span>
-      Reviewing{repo ? ` ${repo}` : ""}{prNumber ? ` #${prNumber}` : ""}
-    </div>
+    <span
+      role="status"
+      className="inline-flex items-center gap-2 rounded-full bg-success-bg px-3 py-1.5 text-[13px] font-medium text-success-fg"
+    >
+      <span className="h-[7px] w-[7px] rounded-full bg-success-dot animate-pulse-dot" />
+      {active ? `Reviewing${repo ? ` ${repo}` : ""}${prNumber ? ` #${prNumber}` : ""}` : "Live"}
+    </span>
   );
 }
