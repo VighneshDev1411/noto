@@ -27,8 +27,10 @@ export function formatRelative(iso: string): string {
 }
 
 export function reviewTitle(summary: string | null, prNumber: number): string {
-  const first = summary?.split("\n").find((line) => line.trim().length > 0)?.replace(/^#+\s*/, "").trim();
-  return first && first.length > 0 ? first : `Pull request #${prNumber}`;
+  const line = summary?.split("\n").find((l) => l.trim().length > 0)?.replace(/^#+\s*/, "").trim() ?? "";
+  const sentence = line.match(/^(.+?[.!?])(\s|$)/)?.[1] ?? line;
+  const title = sentence.replace(/[.!?]$/, "");
+  return title.length > 0 ? title : `Pull request #${prNumber}`;
 }
 
 export function formatCost(usd: number | null): string {

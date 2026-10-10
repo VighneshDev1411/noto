@@ -39,7 +39,7 @@ export function TrendChart({ trends, loading }: TrendChartProps) {
                 <XAxis dataKey="date" {...axisProps} tickFormatter={(v: string) => v.slice(5)} minTickGap={16} />
                 <YAxis {...axisProps} allowDecimals={false} />
                 <Tooltip cursor={{ fill: "var(--bg)" }} content={<ChartTooltip />} />
-                <Bar dataKey="count" name="Findings" fill="var(--accent)" radius={[4, 4, 0, 0]}>
+                <Bar dataKey="count" name="Findings" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={36}>
                   {findings.map((p, i) => (
                     <Cell key={p.date} fillOpacity={i === findings.length - 1 ? 1 : 0.7} />
                   ))}
@@ -64,15 +64,15 @@ export function TrendChart({ trends, loading }: TrendChartProps) {
         ) : (
           <>
             <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={cost} margin={{ top: 20, right: 28, left: -12, bottom: 0 }}>
+              <LineChart data={cost} margin={{ top: 20, right: 28, left: 0, bottom: 0 }}>
                 <CartesianGrid {...gridProps} />
                 <XAxis dataKey="date" {...axisProps} tickFormatter={(v: string) => v.slice(5)} minTickGap={16} />
-                <YAxis {...axisProps} tickFormatter={(v: number) => `$${v.toFixed(2)}`} />
+                <YAxis {...axisProps} width={56} allowDecimals tickFormatter={(v: number) => `$${v.toFixed(3)}`} />
                 <Tooltip
                   cursor={{ stroke: "var(--line-strong)", strokeWidth: 1 }}
                   content={<ChartTooltip formatValue={(v) => `$${v.toFixed(4)}`} />}
                 />
-                <Line type="monotone" dataKey="cost" name="Cost" {...lineProps} dot={false}>
+                <Line type="monotone" dataKey="cost" name="Cost" {...lineProps} dot={{ ...lineProps.dot, r: 3 }}>
                   <LabelList
                     dataKey="cost"
                     content={({ x, y, index, value }) =>

@@ -38,7 +38,7 @@ export function ReviewChart({ data, loading, className }: ReviewChartProps) {
                 cursor={{ fill: "var(--bg)" }}
                 content={<ChartTooltip formatLabel={(l) => l} />}
               />
-              <Bar dataKey="count" name="Reviews" radius={[4, 4, 0, 0]} fill="var(--accent)">
+              <Bar dataKey="count" name="Reviews" radius={[4, 4, 0, 0]} fill="var(--accent)" maxBarSize={36}>
                 {data.map((p, i) => (
                   <Cell key={p.date} fillOpacity={i === data.length - 1 ? 1 : 0.7} />
                 ))}

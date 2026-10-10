@@ -32,7 +32,7 @@ export function SegmentedTabs<T extends string>({ tabs, value, onChange, label, 
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn("inline-flex max-w-full gap-1 overflow-x-auto rounded-[14px] bg-surface-tint p-1", className)}
+      className={cn("inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-[14px] bg-surface-tint p-1", className)}
     >
       {tabs.map((tab) => {
         const selected = tab.value === value;
