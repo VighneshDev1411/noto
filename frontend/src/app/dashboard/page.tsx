@@ -11,6 +11,9 @@ import { LiveIndicator } from "@/components/dashboard/live-indicator";
 import { useSSE } from "@/lib/sse";
 import { api } from "@/lib/api";
 import { LoadError } from "@/components/ui/load-error";
+import { Button } from "@/components/ui/button";
+import { Icon, Spinner } from "@/components/ui/icon";
+import { AddRepoDialog } from "@/components/repositories/add-repo-dialog";
 import { errorMessage } from "@/lib/errors";
 import { useToast } from "@/components/ui/toast";
 import type { MetricsOverview, MetricsTrends, ReviewResponse, RepositoryMetrics } from "@/types/api";
@@ -25,6 +28,7 @@ export default function DashboardPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeReview, setActiveReview] = useState<{ repo?: string; prNumber?: number } | null>(null);
   const [demoRunning, setDemoRunning] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const toast = useToast();
 
   const fetchData = useCallback(async () => {
@@ -77,37 +81,35 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <DashboardNavbar title="Overview">
-        <div className="flex items-center gap-3">
-          <LiveIndicator active={activeReview !== null} repo={activeReview?.repo} prNumber={activeReview?.prNumber} />
-          <button
-            onClick={runDemo}
-            disabled={demoRunning || activeReview !== null}
-            className="flex items-center gap-2 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {demoRunning ? (
-              <>
-                <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                Agent running…
-              </>
-            ) : (
-              <>
-                ▶ Run Demo Review
-              </>
-            )}
-          </button>
-        </div>
+    <>
+      <DashboardNavbar title="Overview" eyebrow="Dashboard">
+        <LiveIndicator active={activeReview !== null} repo={activeReview?.repo} prNumber={activeReview?.prNumber} />
+        <Button variant="secondary" onClick={runDemo} disabled={demoRunning || activeReview !== null}>
+          {demoRunning ? <Spinner className="h-3.5 w-3.5" /> : <Icon name="bolt" size={16} />}
+          {demoRunning ? "Agent running…" : "Run demo review"}
+        </Button>
+        <Button onClick={() => setDialogOpen(true)}>
+          <Icon name="plus" size={16} />
+          Add repository
+        </Button>
       </DashboardNavbar>
-      <main className="flex-1 overflow-y-auto p-6 space-y-6">
+      <main className="flex w-full max-w-content flex-col gap-6 px-8 pt-7 pb-12 max-md:px-4">
         {loadError && <LoadError message={loadError} onRetry={() => void fetchData()} />}
         <StatsCards data={overview} loading={loading} />
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <ReviewChart data={trends?.reviews_per_day ?? []} loading={loading} />
-          <RecentReviews reviews={reviews} loading={loading} />
+        <div className="flex flex-wrap gap-5">
+          <ReviewChart data={trends?.reviews_per_day ?? []} loading={loading} className="flex-[2_1_480px]" />
+          <TopRepos metrics={repoMetrics} loading={loading} className="flex-[1_1_300px]" />
         </div>
-        <TopRepos metrics={repoMetrics} loading={loading} />
+        <RecentReviews reviews={reviews} loading={loading} />
       </main>
-    </div>
+      <AddRepoDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        onAdded={() => {
+          setDialogOpen(false);
+          void fetchData();
+        }}
+      />
+    </>
   );
 }

@@ -36,9 +36,9 @@ export function DiffView({ reviewId }: DiffViewProps) {
 
   if (loading) {
     return (
-      <div className="space-y-3">
+      <div className="flex flex-col gap-4">
         {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-32 w-full rounded-xl" />
+          <Skeleton key={i} className="h-40 w-full" />
         ))}
       </div>
     );
@@ -52,14 +52,14 @@ export function DiffView({ reviewId }: DiffViewProps) {
 
   if (!diff || diff.files.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-800 p-8 text-center text-sm text-slate-500">
+      <div className="rounded-2xl border border-line bg-surface p-10 text-center text-sm text-ink-muted">
         No diff data available
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-4">
       {diff.files.map((file) => (
         <DiffFile key={file.path} file={file} reviewId={reviewId} />
       ))}

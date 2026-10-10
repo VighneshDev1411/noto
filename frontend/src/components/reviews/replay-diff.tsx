@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { Dialog } from "@/components/ui/dialog";
+import { Badge, severityVariant, type BadgeVariant } from "@/components/ui/badge";
+import { StatChip } from "@/components/ui/stat-chip";
+import { Icon } from "@/components/ui/icon";
 import { formatCost, formatDuration } from "@/lib/utils";
 import type { FindingChange, ReplayResponse } from "@/types/api";
 
@@ -11,106 +14,71 @@ interface ReplayDiffProps {
   result: ReplayResponse;
 }
 
-const STATUS_STYLES: Record<FindingChange["status"], { bg: string; text: string; label: string }> = {
-  added:   { bg: "bg-emerald-500/10 border-emerald-500/20", text: "text-emerald-400", label: "Added" },
-  dropped: { bg: "bg-red-500/10 border-red-500/20",         text: "text-red-400",     label: "Dropped" },
-  kept:    { bg: "bg-slate-800/60 border-slate-700/40",     text: "text-slate-500",   label: "Kept" },
-};
-
-const SEV_COLORS: Record<string, string> = {
-  critical:   "text-red-400",
-  high:       "text-orange-400",
-  medium:     "text-yellow-400",
-  low:        "text-slate-400",
-  suggestion: "text-slate-500",
+const STATUS_BADGE: Record<FindingChange["status"], { variant: BadgeVariant; label: string }> = {
+  added: { variant: "success", label: "Added" },
+  dropped: { variant: "error", label: "Dropped" },
+  kept: { variant: "default", label: "Kept" },
 };
 
 function FindingRow({ change }: { change: FindingChange }) {
-  const style = STATUS_STYLES[change.status];
+  const status = STATUS_BADGE[change.status];
   return (
-    <div className={`rounded-md border px-3 py-2 ${style.bg}`}>
-      <div className="flex items-center gap-2">
-        <span className={`text-[10px] font-semibold uppercase tracking-wide ${style.text}`}>
-          {style.label}
-        </span>
-        <span className={`text-[10px] font-medium uppercase ${SEV_COLORS[change.severity] ?? "text-slate-400"}`}>
-          {change.severity}
-        </span>
-        <span className="font-mono text-[10px] text-slate-500">
+    <li className="flex flex-col gap-2 border-t border-track py-3.5 first:border-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={status.variant}>{status.label}</Badge>
+        <Badge variant={severityVariant(change.severity)} className="capitalize">{change.severity}</Badge>
+        <span className="break-all font-mono text-xs text-ink-2">
           {change.file_path}:{change.line_number}
         </span>
-        <span className="text-[10px] text-slate-600">({change.category})</span>
+        <span className="text-xs capitalize text-ink-muted">{change.category}</span>
       </div>
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-400 line-clamp-2">{change.body}</p>
-    </div>
+      <p className="line-clamp-2 text-sm text-ink-2">{change.body}</p>
+    </li>
+  );
+}
+
+function Group({ title, changes }: { title: string; changes: FindingChange[] }) {
+  if (changes.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-muted">
+        {title} ({changes.length})
+      </h3>
+      <ul>
+        {changes.map((c, i) => (
+          <FindingRow key={i} change={c} />
+        ))}
+      </ul>
+    </section>
   );
 }
 
 export function ReplayDiff({ open, onClose, result }: ReplayDiffProps) {
-  const added = result.changes.filter((c) => c.status === "added");
-  const dropped = result.changes.filter((c) => c.status === "dropped");
-  const kept = result.changes.filter((c) => c.status === "kept");
-
   return (
-    <Dialog open={open} onClose={onClose} title="Replay Diff" className="max-w-2xl">
-      <div className="space-y-4">
-        <div className="flex flex-wrap gap-4 rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-3">
-          <div className="text-center">
-            <p className="text-[10px] uppercase tracking-wide text-slate-600">Kept</p>
-            <p className="font-mono text-[15px] font-semibold text-slate-300">{result.kept}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-[10px] uppercase tracking-wide text-slate-600">Added</p>
-            <p className="font-mono text-[15px] font-semibold text-emerald-400">{result.added}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-[10px] uppercase tracking-wide text-slate-600">Dropped</p>
-            <p className="font-mono text-[15px] font-semibold text-red-400">{result.dropped}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-[10px] uppercase tracking-wide text-slate-600">Cost</p>
-            <p className="font-mono text-[13px] text-slate-300">{formatCost(result.cost_usd)}</p>
-          </div>
-          <div className="text-center">
-            <p className="text-[10px] uppercase tracking-wide text-slate-600">Duration</p>
-            <p className="font-mono text-[13px] text-slate-300">{formatDuration(result.duration_ms)}</p>
-          </div>
+    <Dialog open={open} onClose={onClose} title="Replay diff" className="max-w-2xl">
+      <div className="flex flex-col gap-5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(100px,1fr))] gap-2.5">
+          <StatChip label="Kept" value={result.kept} />
+          <StatChip label="Added" value={result.added} />
+          <StatChip label="Dropped" value={result.dropped} />
+          <StatChip label="Cost" value={formatCost(result.cost_usd)} />
+          <StatChip label="Duration" value={formatDuration(result.duration_ms)} />
         </div>
 
-        <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
-          {added.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-500">
-                New findings ({added.length})
-              </p>
-              {added.map((c, i) => <FindingRow key={i} change={c} />)}
-            </div>
-          )}
-          {dropped.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-red-500">
-                No longer flagged ({dropped.length})
-              </p>
-              {dropped.map((c, i) => <FindingRow key={i} change={c} />)}
-            </div>
-          )}
-          {kept.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-600">
-                Unchanged ({kept.length})
-              </p>
-              {kept.map((c, i) => <FindingRow key={i} change={c} />)}
-            </div>
-          )}
+        <div className="flex max-h-[50vh] flex-col gap-4 overflow-y-auto pr-1">
+          <Group title="New findings" changes={result.changes.filter((c) => c.status === "added")} />
+          <Group title="No longer flagged" changes={result.changes.filter((c) => c.status === "dropped")} />
+          <Group title="Unchanged" changes={result.changes.filter((c) => c.status === "kept")} />
         </div>
 
-        <div className="flex justify-end border-t border-slate-800 pt-3">
+        <div className="flex justify-end border-t border-track pt-4">
           <Link
             href={`/dashboard/reviews/${result.replay_review_id}`}
             onClick={onClose}
-            className="text-[12px] text-indigo-400 hover:text-indigo-300 hover:underline"
+            className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-accent hover:text-accent-hover"
           >
-            View full replay review →
+            View full replay review
+            <Icon name="arrowRight" size={14} />
           </Link>
         </div>
       </div>

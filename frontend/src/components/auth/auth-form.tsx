@@ -1,17 +1,41 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
+import { Icon, Spinner } from "@/components/ui/icon";
 import { errorMessage, fieldErrors, type ErrorContext } from "@/lib/errors";
 
-export function AuthForm() {
+const copy = {
+  login: {
+    title: "Welcome back",
+    sub: "Sign in to your dashboard or continue as a guest.",
+    submit: "Sign in",
+    loading: "Signing in…",
+    switchText: "Don't have an account? ",
+    switchLabel: "Sign up",
+    switchHref: "/signup",
+  },
+  signup: {
+    title: "Create your account",
+    sub: "Start reviewing pull requests in under a minute.",
+    submit: "Create account",
+    loading: "Creating account…",
+    switchText: "Already have an account? ",
+    switchLabel: "Sign in",
+    switchHref: "/login",
+  },
+};
+
+export function AuthForm({ initialMode = "login" }: { initialMode?: "login" | "signup" }) {
   const { login, signup, loginAsGuest, backendStatus } = useAuth();
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode] = useState<"login" | "signup">(initialMode);
+  const [guestLoading, setGuestLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -54,6 +78,7 @@ export function AuthForm() {
   async function handleGuest() {
     clearErrors();
     setLoading(true);
+    setGuestLoading(true);
     try {
       await loginAsGuest();
       router.push("/dashboard");
@@ -61,34 +86,42 @@ export function AuthForm() {
       showError(err, "guest");
     } finally {
       setLoading(false);
+      setGuestLoading(false);
     }
   }
 
+  const text = copy[mode];
+  const statusBox = "flex items-start gap-2.5 rounded-xl px-3.5 py-3 text-sm leading-snug motion-safe:animate-alert-in";
+
   return (
-    <div className="w-full max-w-sm space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-100">Code Review AI</h1>
-        <p className="mt-1 text-sm text-slate-400">
-          {mode === "login" ? "Sign in to your account" : "Create a new account"}
-        </p>
+    <>
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-[32px] font-medium leading-tight tracking-[-0.03em] text-ink">{text.title}</h1>
+        <p className="text-ink-2">{text.sub}</p>
       </div>
 
       {backendWaking && (
-        <Alert
-          variant="warning"
-          icon={<span className="block h-3.5 w-3.5 animate-spin rounded-full border border-amber-400/30 border-t-amber-400" />}
-        >
+        <div role="status" className={`${statusBox} bg-high-bg text-high-ink`}>
+          <Spinner className="mt-0.5 h-3.5 w-3.5 border-[1.5px]" />
           Waking up the server. This can take up to 30 seconds on the first visit.
-        </Alert>
+        </div>
       )}
 
       {backendStatus === "error" && !error && (
-        <Alert variant="warning">We can&apos;t reach the server right now. Signing in may fail, so try again in a moment.</Alert>
+        <div role="status" className={`${statusBox} bg-high-bg text-high-ink`}>
+          <Icon name="alertCircle" size={16} className="mt-0.5" />
+          We can&apos;t reach the server right now. Signing in may fail, so try again in a moment.
+        </div>
       )}
 
-      {backendStatus === "ready" && !error && <Alert variant="success">Server is ready</Alert>}
+      {backendStatus === "ready" && !error && (
+        <div role="status" className={`${statusBox} items-center bg-success-bg text-success-ink`}>
+          <span className="h-2 w-2 rounded-full bg-success-dot" />
+          Server is ready
+        </div>
+      )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Input
           id="email"
           type="email"
@@ -117,38 +150,34 @@ export function AuthForm() {
           autoComplete={mode === "login" ? "current-password" : "new-password"}
           error={fields.password}
         />
-        {error && <Alert key={attempt}>{error}</Alert>}
-        <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Loading…" : mode === "login" ? "Sign in" : "Create account"}
+        {error && (
+          <Alert key={attempt} className="border-critical-bg">
+            {error}
+          </Alert>
+        )}
+        <Button type="submit" className="mt-1 h-12 w-full" disabled={loading}>
+          {loading && !guestLoading && <Spinner className="h-4 w-4" />}
+          {loading && !guestLoading ? text.loading : text.submit}
         </Button>
       </form>
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-slate-800" />
-        </div>
-        <div className="relative flex justify-center text-xs">
-          <span className="bg-slate-950 px-2 text-slate-500">or</span>
-        </div>
+      <div className="flex items-center gap-3 text-[13px] text-ink-muted">
+        <span className="h-px flex-1 bg-line" />
+        or
+        <span className="h-px flex-1 bg-line" />
       </div>
 
-      <Button variant="secondary" className="w-full" onClick={handleGuest} disabled={loading}>
-        Continue as Guest
+      <Button variant="secondary" className="h-12 w-full" onClick={handleGuest} disabled={loading}>
+        {guestLoading ? <Spinner className="h-4 w-4" /> : <Icon name="user" size={16} />}
+        Continue as guest
       </Button>
 
-      <p className="text-center text-xs text-slate-500">
-        {mode === "login" ? "Don't have an account? " : "Already have an account? "}
-        <button
-          type="button"
-          onClick={() => {
-            setMode(mode === "login" ? "signup" : "login");
-            clearErrors();
-          }}
-          className="text-indigo-400 hover:text-indigo-300 hover:underline"
-        >
-          {mode === "login" ? "Sign up" : "Sign in"}
-        </button>
+      <p className="text-center text-sm text-ink-2">
+        {text.switchText}
+        <Link href={text.switchHref} className="rounded font-medium text-accent hover:text-accent-hover">
+          {text.switchLabel}
+        </Link>
       </p>
-    </div>
+    </>
   );
 }

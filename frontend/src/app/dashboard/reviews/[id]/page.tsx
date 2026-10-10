@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import Link from "next/link";
 import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { AutoFixButton } from "@/components/reviews/autofix-button";
 import { FindingCard } from "@/components/reviews/finding-card";
@@ -11,11 +10,14 @@ import { DiffView } from "@/components/reviews/diff-view";
 import { TraceView } from "@/components/reviews/trace-view";
 import { ReplayButton } from "@/components/reviews/replay-button";
 import { Card } from "@/components/ui/card";
+import { StatChip } from "@/components/ui/stat-chip";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { FilterPill } from "@/components/ui/filter-pill";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { LoadError } from "@/components/ui/load-error";
 import { ApiError, errorMessage } from "@/lib/errors";
-import { formatDate, formatCost, formatDuration, formatTokens } from "@/lib/utils";
+import { formatDate, formatCost, formatDuration, formatTokens, reviewTitle } from "@/lib/utils";
 import type { ReviewResponse } from "@/types/api";
 
 export default function ReviewDetailPage() {
@@ -25,6 +27,7 @@ export default function ReviewDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [severityFilter, setSeverityFilter] = useState("all");
   const [tab, setTab] = useState<"findings" | "diff" | "trace">("findings");
+  const severities = ["all", "critical", "high", "medium", "low"];
 
   const fetchReview = useCallback(async () => {
     setLoadError(null);
@@ -50,147 +53,102 @@ export default function ReviewDetailPage() {
       : review.comments.filter((c) => c.severity === severityFilter);
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <DashboardNavbar title="Review Detail">
-        <Link href="/dashboard/reviews" className="text-xs text-slate-500 hover:text-slate-300">
-          ← Back to reviews
-        </Link>
+    <>
+      <DashboardNavbar title="Review detail" back={{ href: "/dashboard/reviews", label: "Reviews" }}>
+        {review && (
+          <>
+            <ReplayButton reviewId={id} />
+            <AutoFixButton reviewId={id} />
+          </>
+        )}
       </DashboardNavbar>
 
-      <main className="flex-1 overflow-y-auto p-6 space-y-6">
+      <main className="flex w-full max-w-content flex-col gap-6 px-8 pt-7 pb-12 max-md:px-4">
         {loadError && <LoadError message={loadError} onRetry={() => void fetchReview()} />}
         {loading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-48 w-full" />
-          </div>
+          <>
+            <Skeleton className="h-56 w-full rounded-3xl" />
+            <Skeleton className="h-12 w-72 rounded-[14px]" />
+            <Skeleton className="h-40 w-full" />
+          </>
         ) : !review ? (
           loadError ? null : (
-            <div className="flex h-64 items-center justify-center text-slate-500">Review not found</div>
+            <div className="flex flex-col items-center gap-1 rounded-3xl border border-line bg-surface py-16 text-center">
+              <p className="font-medium text-ink">Review not found</p>
+              <p className="text-sm text-ink-2">It may have been deleted, or the link is wrong.</p>
+            </div>
           )
         ) : (
           <>
-            <Card>
-              <div className="p-5">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-[18px] font-bold text-slate-100">
-                        PR #{review.pr_number}
-                      </span>
-                      <StatusBadge status={review.status} />
-                    </div>
-                    {review.summary && (
-                      <p className="mt-1 text-[13px] text-slate-400 max-w-2xl leading-relaxed">{review.summary}</p>
-                    )}
-                    <p className="mt-1 text-[11px] text-slate-600">{formatDate(review.created_at)}</p>
-                    <div className="mt-3">
-                      <AutoFixButton reviewId={id} />
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-4">
-                    {[
-                      { label: "Cost", value: formatCost(review.cost_usd) },
-                      { label: "Duration", value: formatDuration(review.duration_ms) },
-                      { label: "Tokens In", value: formatTokens(review.input_tokens) },
-                      { label: "Tokens Out", value: formatTokens(review.output_tokens) },
-                      { label: "Findings", value: String(review.comments.length) },
-                      ...(review.filtered_finding_count != null && review.filtered_finding_count > 0
-                        ? [{ label: "Filtered by Judge", value: String(review.filtered_finding_count), accent: true }]
-                        : []),
-                    ].map(({ label, value, accent }) => (
-                      <div key={label} className="text-right">
-                        <p className="text-[10px] uppercase tracking-[0.06em] text-slate-600">{label}</p>
-                        <p className={`mt-0.5 font-mono text-[13px] font-medium ${accent ? "text-amber-400" : "text-slate-200"}`}>
-                          {value}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
+            <Card className="flex flex-col gap-[22px] p-7 max-md:p-5">
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="font-mono text-[13px] text-ink-2">PR #{review.pr_number}</span>
+                  <StatusBadge status={review.status} />
+                  <time dateTime={review.created_at} className="ml-auto font-mono text-xs text-ink-muted">
+                    {formatDate(review.created_at)}
+                  </time>
                 </div>
+                <h2 className="text-[30px] font-medium leading-tight tracking-[-0.025em] text-ink max-md:text-2xl">
+                  #{review.pr_number} · {reviewTitle(review.summary, review.pr_number)}
+                </h2>
+                {review.summary && (
+                  <p className="max-w-[760px] whitespace-pre-line text-[15px] text-ink-2">{review.summary}</p>
+                )}
+              </div>
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-3">
+                <StatChip label="Cost" value={formatCost(review.cost_usd)} />
+                <StatChip label="Duration" value={formatDuration(review.duration_ms)} />
+                <StatChip label="Tokens in" value={formatTokens(review.input_tokens)} />
+                <StatChip label="Tokens out" value={formatTokens(review.output_tokens)} />
+                <StatChip label="Findings" value={review.comments.length} />
+                {review.filtered_finding_count != null && review.filtered_finding_count > 0 && (
+                  <StatChip label="Filtered" value={review.filtered_finding_count} />
+                )}
               </div>
             </Card>
 
-            <div className="flex gap-1 rounded-lg bg-slate-900/60 border border-slate-800 p-1 w-fit">
-              <button
-                onClick={() => setTab("findings")}
-                className={`rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors ${
-                  tab === "findings"
-                    ? "bg-slate-800 text-slate-100"
-                    : "text-slate-500 hover:text-slate-300"
-                }`}
-              >
-                Findings ({review.comments.length})
-              </button>
-              <button
-                onClick={() => setTab("diff")}
-                className={`rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors ${
-                  tab === "diff"
-                    ? "bg-slate-800 text-slate-100"
-                    : "text-slate-500 hover:text-slate-300"
-                }`}
-              >
-                Diff View
-              </button>
-              <button
-                onClick={() => setTab("trace")}
-                className={`rounded-md px-4 py-1.5 text-[13px] font-medium transition-colors ${
-                  tab === "trace"
-                    ? "bg-slate-800 text-slate-100"
-                    : "text-slate-500 hover:text-slate-300"
-                }`}
-              >
-                Trace
-              </button>
-            </div>
+            <SegmentedTabs
+              label="Review sections"
+              value={tab}
+              onChange={setTab}
+              tabs={[
+                { value: "findings", label: `Findings (${review.comments.length})` },
+                { value: "diff", label: "Diff" },
+                { value: "trace", label: "Trace" },
+              ]}
+            />
 
-            {tab === "findings" ? (
-              <Card>
-                <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800">
-                  <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500">Findings</p>
-                  <div className="flex gap-1">
-                    {["all", "critical", "high", "medium", "low"].map((s) => (
-                      <button
-                        key={s}
-                        onClick={() => setSeverityFilter(s)}
-                        className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors capitalize ${
-                          severityFilter === s
-                            ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30"
-                            : "text-slate-500 hover:text-slate-300 border border-transparent"
-                        }`}
-                      >
-                        {s === "all"
-                          ? `All (${review.comments.length})`
-                          : `${s} (${review.comments.filter((c) => c.severity === s).length})`}
-                      </button>
-                    ))}
+            <div role="tabpanel" aria-label={tab} className="flex flex-col gap-4">
+              {tab === "findings" ? (
+                <>
+                  <div role="group" aria-label="Filter by severity" className="flex flex-wrap gap-2">
+                    {severities.map((s) => {
+                      const count = s === "all" ? review.comments.length : review.comments.filter((c) => c.severity === s).length;
+                      return (
+                        <FilterPill key={s} selected={severityFilter === s} onClick={() => setSeverityFilter(s)}>
+                          <span className="capitalize">{s}</span> <span className="font-mono">{count}</span>
+                        </FilterPill>
+                      );
+                    })}
                   </div>
-                </div>
-                <div className="p-4 space-y-3">
                   {filtered.length === 0 ? (
-                    <p className="py-8 text-center text-[13px] text-slate-600">
+                    <p className="rounded-2xl border border-line bg-surface py-12 text-center text-sm text-ink-muted">
                       No findings for this filter
                     </p>
                   ) : (
-                    filtered.map((finding) => (
-                      <FindingCard key={finding.id} finding={finding} reviewId={id} />
-                    ))
+                    filtered.map((finding) => <FindingCard key={finding.id} finding={finding} reviewId={id} />)
                   )}
-                </div>
-              </Card>
-            ) : tab === "diff" ? (
-              <DiffView reviewId={id} />
-            ) : (
-              <div className="space-y-4">
-                <div className="flex justify-end">
-                  <ReplayButton reviewId={id} />
-                </div>
+                </>
+              ) : tab === "diff" ? (
+                <DiffView reviewId={id} />
+              ) : (
                 <TraceView reviewId={id} />
-              </div>
-            )}
+              )}
+            </div>
           </>
         )}
       </main>
-    </div>
+    </>
   );
 }

@@ -5,6 +5,7 @@ import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { ReviewTable, STATUS_FILTERS, type StatusFilter } from "@/components/reviews/review-table";
 import { api } from "@/lib/api";
 import { LoadError } from "@/components/ui/load-error";
+import { FilterPill } from "@/components/ui/filter-pill";
 import { errorMessage } from "@/lib/errors";
 import type { ReviewResponse } from "@/types/api";
 
@@ -43,36 +44,24 @@ export default function ReviewsPage() {
     : reviews.filter((r) => r.status === statusFilter).length;
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <DashboardNavbar title="Reviews">
-        <div className="flex items-center gap-1">
-          {STATUS_FILTERS.map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              className={`rounded-md px-3 py-1 text-[12px] font-medium transition-colors ${
-                statusFilter === s
-                  ? "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30"
-                  : "text-slate-500 hover:text-slate-300 border border-transparent"
-              }`}
-            >
-              {FILTER_LABELS[s]}
-            </button>
-          ))}
+    <>
+      <DashboardNavbar title="Reviews" eyebrow="Dashboard" />
+      <main className="flex w-full max-w-content flex-col gap-6 px-8 pt-7 pb-12 max-md:px-4">
+        {loadError && <LoadError message={loadError} onRetry={() => void fetchReviews()} />}
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+            {STATUS_FILTERS.map((s) => (
+              <FilterPill key={s} selected={statusFilter === s} onClick={() => setStatusFilter(s)}>
+                {FILTER_LABELS[s]}
+              </FilterPill>
+            ))}
+          </div>
+          <span aria-live="polite" className="ml-auto font-mono text-[13px] text-ink-muted">
+            {filterCount} review{filterCount !== 1 ? "s" : ""}
+          </span>
         </div>
-        <span className="text-[12px] text-slate-600 ml-2">
-          {filterCount} review{filterCount !== 1 ? "s" : ""}
-        </span>
-      </DashboardNavbar>
-      <main className="flex-1 overflow-y-auto p-6">
-        {loadError && <LoadError message={loadError} onRetry={() => void fetchReviews()} className="mb-6" />}
-        <ReviewTable
-          reviews={reviews}
-          loading={loading}
-          statusFilter={statusFilter}
-          onStatusFilter={setStatusFilter}
-        />
+        <ReviewTable reviews={reviews} loading={loading} statusFilter={statusFilter} onStatusFilter={setStatusFilter} />
       </main>
-    </div>
+    </>
   );
 }

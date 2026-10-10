@@ -1,9 +1,12 @@
 import { cn } from "@/lib/utils";
 import { ButtonHTMLAttributes, forwardRef } from "react";
 
+type Variant = "primary" | "secondary" | "dark" | "ghost" | "danger";
+type Size = "sm" | "md" | "lg";
+
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "dark" | "ghost" | "danger";
-  size?: "sm" | "md" | "lg";
+  variant?: Variant;
+  size?: Size;
 }
 
 const variants = {
@@ -20,18 +23,22 @@ const sizes = {
   lg: "min-h-11 rounded-[12px] px-[22px] py-3.5 text-[15px]",
 };
 
+export function buttonClasses(variant: Variant = "primary", size: Size = "md", className?: string): string {
+  return cn(
+    "inline-flex items-center justify-center gap-2 border font-medium transition-colors duration-200",
+    "disabled:pointer-events-none disabled:opacity-50",
+    variants[variant],
+    sizes[size],
+    className
+  );
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", disabled, children, ...props }, ref) => (
     <button
       ref={ref}
       disabled={disabled}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 border font-medium transition-colors duration-200",
-        "disabled:pointer-events-none disabled:opacity-50",
-        variants[variant],
-        sizes[size],
-        className
-      )}
+      className={buttonClasses(variant, size, className)}
       {...props}
     >
       {children}

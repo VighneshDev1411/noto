@@ -1,23 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Badge, severityVariant } from "@/components/ui/badge";
+import { ConfidenceMeter } from "@/components/ui/confidence-meter";
+import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useToast } from "@/components/ui/toast";
 import type { ReviewCommentResponse, ApplyFixResponse } from "@/types/api";
-import { cn } from "@/lib/utils";
 
-type SeverityVariant = "severity_critical" | "severity_high" | "severity_medium" | "severity_low";
 type FeedbackSignal = "accepted" | "false_positive" | "fixed" | "dismissed";
-
-const SEVERITY_VARIANT: Record<string, SeverityVariant> = {
-  critical: "severity_critical",
-  high: "severity_high",
-  medium: "severity_medium",
-  low: "severity_low",
-};
 
 interface FindingCardProps {
   finding: ReviewCommentResponse;
@@ -60,99 +53,86 @@ export function FindingCard({ finding, reviewId }: FindingCardProps) {
     }
   }
 
-  const severityVariant = SEVERITY_VARIANT[finding.severity] ?? "severity_low";
-
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-4 space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={severityVariant} className="capitalize">{finding.severity}</Badge>
-          <Badge variant="default">{finding.category}</Badge>
-          {finding.confidence_score != null && (
-            <Badge
-              variant="default"
-              className={cn(
-                "text-[10px]",
-                finding.confidence_score >= 80
-                  ? "bg-emerald-900/40 text-emerald-400"
-                  : finding.confidence_score >= 50
-                  ? "bg-amber-900/40 text-amber-400"
-                  : "bg-slate-800 text-slate-400"
-              )}
-            >
-              {finding.confidence_score}% confidence
-            </Badge>
-          )}
-        </div>
-        <span className="shrink-0 font-mono text-xs text-slate-500">
+    <article className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-[22px] transition-colors duration-200 hover:border-line-strong">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={severityVariant(finding.severity)} className="capitalize">{finding.severity}</Badge>
+        <Badge className="capitalize">{finding.category}</Badge>
+        <span className="min-w-0 break-all font-mono text-[13px] text-ink-2">
           {finding.file_path}:{finding.line_number}
         </span>
+        {finding.confidence_score != null && <ConfidenceMeter score={finding.confidence_score} className="ml-auto" />}
       </div>
 
-      <p className="text-[13px] text-slate-300 whitespace-pre-wrap leading-relaxed">{bodyText.trim()}</p>
+      <p className="whitespace-pre-wrap text-[15px] text-ink">{bodyText.trim()}</p>
 
       {suggestion && (
-        <div className="rounded-md border border-emerald-800/40 bg-emerald-900/10 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-emerald-800/30 px-3 py-1.5">
-            <div className="flex items-center gap-2">
-              <svg className="h-3 w-3 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
-                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-              </svg>
-              <span className="text-xs font-medium text-emerald-400">Suggested fix</span>
-            </div>
+        <div className="overflow-hidden rounded-xl border border-track">
+          <div className="flex items-center justify-between gap-2 border-b border-track bg-surface-muted px-4 py-2.5">
+            <span className="flex items-center gap-2 text-[13px] font-medium text-ink">
+              <Icon name="check" size={16} className="text-success-fg" />
+              Suggested fix
+            </span>
             {reviewId && (
               <Button
                 size="sm"
                 variant={applyState === "applied" ? "ghost" : "primary"}
                 onClick={() => void handleApplyFix()}
                 disabled={applyState === "loading" || applyState === "applied"}
-                className="h-6 text-[10px]"
               >
-                {applyState === "idle" && "Apply Fix"}
-                {applyState === "loading" && "Applying..."}
-                {applyState === "applied" && "Applied ✓"}
+                {applyState === "idle" && "Apply fix"}
+                {applyState === "loading" && "Applying…"}
+                {applyState === "applied" && (
+                  <>
+                    <Icon name="check" size={14} />
+                    Applied
+                  </>
+                )}
                 {applyState === "error" && "Retry"}
               </Button>
             )}
           </div>
-          <pre className="overflow-x-auto p-3 text-xs text-emerald-300 font-mono whitespace-pre">
+          <pre className="overflow-x-auto bg-success-bg px-4 py-3 font-mono text-[13px] leading-[1.8] text-success-ink">
             {suggestion.replace("```", "").trim()}
           </pre>
         </div>
       )}
 
       {reviewId && (
-        <div className="flex items-center gap-3 pt-1 border-t border-slate-800/60">
-          <span className="text-[11px] text-slate-600">Was this helpful?</span>
+        <div className="flex flex-wrap items-center gap-2 border-t border-track pt-3">
           {feedbackSignal ? (
-            <span className="text-[11px] text-slate-500">
+            <span role="status" className="inline-flex items-center gap-1.5 text-[13px] text-ink-2">
+              <Icon name="check" size={14} className="text-success-fg" />
               {feedbackSignal === "accepted" && "Marked as helpful"}
               {feedbackSignal === "false_positive" && "Marked as false positive"}
               {feedbackSignal === "fixed" && "Marked as fixed"}
               {feedbackSignal === "dismissed" && "Dismissed"}
             </span>
           ) : (
-            <div className="flex items-center gap-1">
+            <>
+              <span className="mr-1 text-[13px] text-ink-muted">Was this helpful?</span>
               {(
                 [
-                  { signal: "accepted" as FeedbackSignal, label: "Accept" },
-                  { signal: "false_positive" as FeedbackSignal, label: "False positive" },
-                  { signal: "fixed" as FeedbackSignal, label: "Fixed" },
+                  { signal: "accepted" as FeedbackSignal, label: "Accept", icon: "thumbUp" as const },
+                  { signal: "false_positive" as FeedbackSignal, label: "False positive", icon: "thumbDown" as const },
+                  { signal: "fixed" as FeedbackSignal, label: "Fixed", icon: "check" as const },
                 ] as const
-              ).map(({ signal, label }) => (
-                <button
+              ).map(({ signal, label, icon }) => (
+                <Button
                   key={signal}
+                  size="sm"
+                  variant="secondary"
                   disabled={feedbackLoading}
                   onClick={() => void handleFeedback(signal)}
-                  className="rounded px-2 py-0.5 text-[11px] text-slate-500 border border-transparent hover:border-slate-700 hover:text-slate-300 transition-colors disabled:opacity-40"
                 >
+                  <Icon name={icon} size={14} />
                   {label}
-                </button>
+                </Button>
               ))}
-            </div>
+            </>
           )}
         </div>
       )}
-    </div>
+    </article>
   );
 }

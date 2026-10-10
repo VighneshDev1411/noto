@@ -1,55 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { buttonClasses } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { useAuth } from "@/lib/auth";
-import { errorMessage } from "@/lib/errors";
-import { useToast } from "@/components/ui/toast";
 
 export function CTA() {
-  const { token, loginAsGuest } = useAuth();
-  const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const toast = useToast();
-
-  async function handleGuest() {
-    setLoading(true);
-    try {
-      await loginAsGuest();
-      router.push("/dashboard");
-    } catch (err) {
-      setLoading(false);
-      toast.error(errorMessage(err, "guest"));
-    }
-  }
+  const { token } = useAuth();
 
   return (
-    <section className="border-t border-slate-900/80 py-24">
-      <div className="mx-auto max-w-4xl px-6 text-center">
-        <h2 className="text-3xl font-semibold tracking-tight text-slate-100 sm:text-4xl">
-          Start reviewing in 60 seconds.
-        </h2>
-        <p className="mx-auto mt-4 max-w-xl text-base text-slate-400">
-          Sign up free or jump in as a guest with seeded demo data. No credit card.
-        </p>
-
-        <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          {token ? (
-            <Link href="/dashboard">
-              <Button size="lg" variant="primary">Open dashboard</Button>
-            </Link>
-          ) : (
-            <>
-              <Link href="/login">
-                <Button size="lg" variant="primary">Get started free</Button>
+    <section className="mx-auto max-w-content px-6 pb-[104px] max-md:px-4 max-md:pb-[72px]">
+      <div className="flex flex-wrap items-center justify-between gap-8 rounded-5xl bg-surface-tint p-[clamp(40px,6vw,80px)] max-sm:p-7">
+        <div className="flex max-w-[560px] flex-col gap-3.5">
+          <h2 className="text-[42px] font-medium leading-[1.1] tracking-[-0.03em] text-ink max-md:text-[32px]">
+            Start reviewing in <span className="font-serif font-normal italic text-accent">sixty</span> seconds.
+          </h2>
+          <p className="text-[15px] text-ink-2">Sign up free or jump in as a guest with seeded demo data. No credit card.</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link href={token ? "/dashboard" : "/signup"} className={buttonClasses("dark", "lg")}>
+                {token ? "Open dashboard" : "Get started free"}
               </Link>
-              <Button size="lg" variant="secondary" onClick={handleGuest} disabled={loading}>
-                {loading ? "Starting demo…" : "Try as guest"}
-              </Button>
-            </>
-          )}
+          <a href="https://github.com/VighneshDev1411/noto" target="_blank" rel="noopener noreferrer" className={buttonClasses("secondary", "lg")}>
+            <Icon name="github" size={16} />
+              View on GitHub
+          </a>
         </div>
       </div>
     </section>
