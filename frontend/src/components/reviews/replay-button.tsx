@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Icon, Spinner } from "@/components/ui/icon";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useToast } from "@/components/ui/toast";
@@ -33,46 +34,22 @@ export function ReplayButton({ reviewId }: ReplayButtonProps) {
     }
   }
 
-  if (state === "loading") {
-    return (
-      <Button size="sm" variant="ghost" disabled className="text-xs">
-        <svg className="mr-1.5 h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
-          <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
-        </svg>
-        Replaying…
-      </Button>
-    );
-  }
-
   return (
     <>
-      <div className="flex items-center gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => void handleReplay()}
-          className="text-xs"
-        >
-          {state === "done" ? "↩ Re-run Replay" : state === "failed" ? "Retry Replay" : "↩ Replay with Current Prompts"}
+      <Button variant="secondary" onClick={() => void handleReplay()} disabled={state === "loading"}>
+        {state === "loading" ? <Spinner className="h-3.5 w-3.5" /> : <Icon name="rotate" size={16} />}
+        {state === "loading" ? "Replaying…" : state === "failed" ? "Retry replay" : state === "done" ? "Re-run replay" : "Replay"}
+      </Button>
+      {state === "done" && result && (
+        <Button variant="ghost" onClick={() => setModalOpen(true)}>
+          View diff
+          <span className="font-mono text-xs">
+            +{result.added} −{result.dropped}
+          </span>
         </Button>
-        {state === "done" && result && (
-          <button
-            onClick={() => setModalOpen(true)}
-            className="text-[11px] text-indigo-400 hover:text-indigo-300 hover:underline"
-          >
-            View diff ({result.added} added · {result.dropped} dropped)
-          </button>
-        )}
-      </div>
-
-      {result && (
-        <ReplayDiff
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
-          result={result}
-        />
       )}
+
+      {result && <ReplayDiff open={modalOpen} onClose={() => setModalOpen(false)} result={result} />}
     </>
   );
 }

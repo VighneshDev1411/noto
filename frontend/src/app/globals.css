@@ -3,19 +3,41 @@
 @tailwind utilities;
 
 :root {
-  --background: #0f172a;
-  --foreground: #f1f5f9;
+  --font-geist: var(--font-geist-sans);
+  --bg: #F4F6FA;
+  --surface: #FFFFFF;
+  --surface-muted: #F7F9FC;
+  --surface-tint: #E9EDF5;
+  --track: #EEF1F6;
+  --line: #E1E6EE;
+  --line-strong: #D8DEE8;
+  --grid: #F0F2F6;
+  --ink: #1B2433;
+  --ink-2: #475467;
+  --ink-3: #5B6678;
+  --ink-muted: #667085;
+  --ink-faint: #98A2B3;
+  --accent: #4453B4;
+  --accent-hover: #2E3A86;
+  --accent-soft: #E9ECFA;
+  --background: var(--bg);
+  --foreground: var(--ink);
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background-color: var(--background);
-  color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, sans-serif;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -24,14 +46,19 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #1e293b;
+  background: var(--bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: var(--line-strong);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: var(--ink-faint);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @keyframes spin {
@@ -46,4 +73,11 @@ body {
 }
 .animate-pulse-dot {
   animation: pulse-dot 1s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

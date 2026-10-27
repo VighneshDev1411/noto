@@ -24,9 +24,9 @@ const MAX_VISIBLE = 3;
 const ToastContext = createContext<ToastApi | null>(null);
 
 const accent: Record<ToastVariant, { icon: string; bar: string }> = {
-  error: { icon: "text-red-400", bar: "bg-red-400/60" },
-  success: { icon: "text-emerald-400", bar: "bg-emerald-400/60" },
-  info: { icon: "text-indigo-400", bar: "bg-indigo-400/60" },
+  error: { icon: "text-critical-fg", bar: "bg-accent" },
+  success: { icon: "text-success-fg", bar: "bg-accent" },
+  info: { icon: "text-accent", bar: "bg-accent" },
 };
 
 function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number) => void }) {
@@ -49,16 +49,16 @@ function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number)
       role={toast.variant === "error" ? "alert" : "status"}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="pointer-events-auto relative w-80 overflow-hidden rounded-xl border border-slate-700/80 bg-slate-900/95 shadow-2xl shadow-black/40 backdrop-blur motion-safe:animate-toast-in"
+      className="pointer-events-auto relative w-80 overflow-hidden rounded-2xl border border-line bg-surface shadow-lg shadow-ink/5 motion-safe:animate-toast-in max-sm:w-auto"
     >
-      <div className="flex items-start gap-2.5 px-4 py-3">
+      <div className="flex items-start gap-2.5 px-4 py-3.5">
         <AlertIcon variant={toast.variant} className={cn("mt-0.5", accent[toast.variant].icon)} />
-        <p className="flex-1 text-[13px] leading-snug text-slate-200">{toast.message}</p>
+        <p className="flex-1 text-sm leading-snug text-ink">{toast.message}</p>
         <button
           type="button"
           onClick={() => onDismiss(toast.id)}
           aria-label="Dismiss notification"
-          className="-mr-1 rounded p-0.5 text-slate-500 transition-colors hover:bg-slate-800 hover:text-slate-300"
+          className="-mr-1 rounded-md p-0.5 text-ink-muted transition-colors hover:bg-bg hover:text-ink"
         >
           <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden className="h-4 w-4">
             <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
@@ -66,7 +66,7 @@ function Toast({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: number)
         </button>
       </div>
       <div
-        className={cn("absolute bottom-0 left-0 h-0.5 w-full origin-left animate-toast-progress", accent[toast.variant].bar)}
+        className={cn("absolute bottom-0 left-0 h-0.5 w-full origin-left animate-toast-progress opacity-60", accent[toast.variant].bar)}
         style={{ animationDuration: `${DURATION_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
       />
     </div>

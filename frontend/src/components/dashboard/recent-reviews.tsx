@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { StatusBadge } from "@/components/reviews/status-badge";
-import { formatDate } from "@/lib/utils";
+import { Icon } from "@/components/ui/icon";
+import { ReviewRows } from "@/components/reviews/review-rows";
 import type { ReviewResponse } from "@/types/api";
 
 interface RecentReviewsProps {
@@ -12,56 +11,24 @@ interface RecentReviewsProps {
 
 export function RecentReviews({ reviews, loading }: RecentReviewsProps) {
   return (
-    <Card>
-      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-slate-500">Recent Reviews</p>
-        <Link href="/dashboard/reviews" className="text-[11px] text-indigo-400 hover:text-indigo-300">
-          View all →
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-3 px-6 pt-6 pb-3">
+        <h2 className="text-[17px] font-medium text-ink">Recent reviews</h2>
+        <Link
+          href="/dashboard/reviews"
+          className="inline-flex items-center gap-1 rounded text-sm font-medium text-accent hover:text-accent-hover"
+        >
+          View all
+          <Icon name="arrowRight" size={14} />
         </Link>
       </div>
-      {loading ? (
-        <div className="divide-y divide-slate-800">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center justify-between px-5 py-3">
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-4 w-10" />
-                <Skeleton className="h-4 w-32" />
-              </div>
-              <Skeleton className="h-5 w-20" />
-            </div>
-          ))}
-        </div>
-      ) : reviews.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-12 text-slate-500">
-          <svg className="mb-2 h-8 w-8 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-          </svg>
-          <p className="text-sm">No reviews yet</p>
-          <p className="text-xs text-slate-600">Reviews appear here when PRs are opened</p>
+      {!loading && reviews.length === 0 ? (
+        <div className="mx-6 mb-6 flex flex-col items-center gap-1 rounded-2xl bg-bg py-12 text-center">
+          <p className="font-medium text-ink">No reviews yet</p>
+          <p className="text-sm text-ink-2">Reviews appear here when pull requests are opened.</p>
         </div>
       ) : (
-        <div className="divide-y divide-slate-800/50">
-          {reviews.slice(0, 5).map((review) => (
-            <Link
-              key={review.id}
-              href={`/dashboard/reviews/${review.id}`}
-              className="flex items-center justify-between px-5 py-3 transition-colors hover:bg-[#1e293b]"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="font-mono text-[13px] font-bold text-slate-300 shrink-0">
-                  #{review.pr_number}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] text-slate-300">{review.summary ?? `PR #${review.pr_number}`}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 shrink-0 ml-4">
-                <span className="text-[11px] text-slate-600">{formatDate(review.created_at)}</span>
-                <StatusBadge status={review.status} />
-              </div>
-            </Link>
-          ))}
-        </div>
+        <ReviewRows reviews={reviews.slice(0, 5)} loading={loading} />
       )}
     </Card>
   );

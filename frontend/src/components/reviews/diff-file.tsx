@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { severityColor } from "@/lib/utils";
+import { Icon } from "@/components/ui/icon";
+import { cn, severityColor } from "@/lib/utils";
 import type { DiffFileData, ReviewCommentResponse } from "@/types/api";
 
 interface DiffFileProps {
@@ -13,22 +14,20 @@ interface DiffFileProps {
 function FindingInline({ finding }: { finding: ReviewCommentResponse }) {
   return (
     <tr>
-      <td colSpan={3} className="px-0 py-0">
-        <div className="mx-4 my-1 rounded-lg border border-slate-700 bg-slate-800/50 p-3">
-          <div className="mb-1 flex items-center gap-2">
-            <Badge variant="default" className={severityColor(finding.severity)}>
-              {finding.severity}
-            </Badge>
-            <span className="text-xs text-slate-500">{finding.category}</span>
-          </div>
-          <p className="text-xs text-slate-300 whitespace-pre-wrap">{finding.body}</p>
+      <td colSpan={3} className="px-4 py-2">
+        <div className={cn("rounded-xl px-4 py-3.5 font-sans", severityColor(finding.severity))}>
+          <p className="mb-1 text-[13px] font-medium">
+            <span className="capitalize">{finding.severity}</span>
+            <span className="opacity-70"> · {finding.category}</span>
+          </p>
+          <p className="whitespace-pre-wrap text-sm text-ink">{finding.body}</p>
         </div>
       </td>
     </tr>
   );
 }
 
-export function DiffFile({ file, reviewId }: DiffFileProps) {
+export function DiffFile({ file }: DiffFileProps) {
   const [collapsed, setCollapsed] = useState(false);
 
   const findingsMap = new Map<number, ReviewCommentResponse[]>();
@@ -38,57 +37,67 @@ export function DiffFile({ file, reviewId }: DiffFileProps) {
     findingsMap.set(f.line_number, existing);
   }
 
+  let added = 0;
+  let removed = 0;
+  for (const hunk of file.hunks) {
+    for (const line of hunk.lines) {
+      if (line.type === "add") added += 1;
+      else if (line.type === "delete") removed += 1;
+    }
+  }
+
   return (
-    <div className="rounded-xl border border-slate-800 overflow-hidden">
+    <section className="overflow-hidden rounded-2xl border border-line bg-surface">
       <button
+        type="button"
         onClick={() => setCollapsed(!collapsed)}
-        className="flex w-full items-center gap-2 bg-slate-900/80 px-4 py-2.5 text-left transition-colors hover:bg-slate-800/50"
-      >
-        <svg
-          className={`h-3.5 w-3.5 text-slate-500 transition-transform ${collapsed ? "" : "rotate-90"}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-        </svg>
-        <span className="font-mono text-sm text-slate-300">{file.path}</span>
-        <Badge variant="default" className="text-[10px]">{file.status}</Badge>
-        {file.findings.length > 0 && (
-          <Badge variant="warning" className="text-[10px]">{file.findings.length} finding{file.findings.length > 1 ? "s" : ""}</Badge>
+        aria-expanded={!collapsed}
+        className={cn(
+          "flex w-full flex-wrap items-center gap-2.5 bg-surface-muted px-5 py-3.5 text-left transition-colors hover:bg-bg",
+          !collapsed && "border-b border-track"
         )}
+      >
+        <Icon name="chevronRight" size={16} className={cn("text-ink-muted transition-transform", !collapsed && "rotate-90")} />
+        <span className="min-w-0 break-all font-mono text-[13px] text-ink">{file.path}</span>
+        <Badge className="capitalize">{file.status}</Badge>
+        {file.findings.length > 0 && (
+          <Badge variant="info">
+            {file.findings.length} finding{file.findings.length > 1 ? "s" : ""}
+          </Badge>
+        )}
+        <span className="ml-auto font-mono text-xs">
+          <span className="text-success-fg">+{added}</span> <span className="text-critical-fg">−{removed}</span>
+        </span>
       </button>
 
       {!collapsed && (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs font-mono">
+          <table className="w-full border-collapse font-mono text-[13px] leading-[1.8]">
             <tbody>
               {file.hunks.map((hunk, hi) =>
                 hunk.lines.map((line, li) => {
                   const lineClass =
                     line.type === "add"
-                      ? "bg-emerald-500/10 text-emerald-400"
+                      ? "bg-success-bg text-success-ink"
                       : line.type === "delete"
-                        ? "bg-red-500/10 text-red-400"
-                        : "text-slate-400";
-
+                        ? "bg-critical-bg text-critical-ink"
+                        : "text-ink-2";
                   const findings = line.new_line ? findingsMap.get(line.new_line) : undefined;
 
                   return (
-                    <tr key={`${hi}-${li}`} className="group">
-                      <td className="w-10 select-none px-2 py-0 text-right text-slate-600 align-top">
-                        {line.old_line ?? ""}
-                      </td>
-                      <td className="w-10 select-none px-2 py-0 text-right text-slate-600 align-top">
-                        {line.new_line ?? ""}
-                      </td>
-                      <td className={`px-3 py-0 whitespace-pre ${lineClass}`}>
-                        {line.content}
-                      </td>
-                      {findings?.map((f) => (
-                        <FindingInline key={f.id} finding={f} />
-                      ))}
-                    </tr>
+                    <Fragment key={`${hi}-${li}`}>
+                      <tr className={lineClass}>
+                        <td className="w-9 select-none pl-3 pr-1 text-right align-top text-ink-faint">{line.old_line ?? ""}</td>
+                        <td className="w-9 select-none px-1 text-right align-top text-ink-faint">{line.new_line ?? ""}</td>
+                        <td className="whitespace-pre px-4">
+                          <span aria-hidden className="mr-2 select-none opacity-60">
+                            {line.type === "add" ? "+" : line.type === "delete" ? "−" : " "}
+                          </span>
+                          {line.content}
+                        </td>
+                      </tr>
+                      {findings?.map((f) => <FindingInline key={f.id} finding={f} />)}
+                    </Fragment>
                   );
                 })
               )}
@@ -96,6 +105,6 @@ export function DiffFile({ file, reviewId }: DiffFileProps) {
           </table>
         </div>
       )}
-    </div>
+    </section>
   );
 }

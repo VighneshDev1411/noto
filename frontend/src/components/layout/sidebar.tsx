@@ -1,86 +1,111 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/logo";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  {
-    href: "/dashboard",
-    label: "Overview",
-    icon: (
-      <svg style={{ width: 16, height: 16, flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-      </svg>
-    ),
-  },
-  {
-    href: "/dashboard/reviews",
-    label: "Reviews",
-    icon: (
-      <svg style={{ width: 16, height: 16, flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-      </svg>
-    ),
-  },
-  {
-    href: "/dashboard/repositories",
-    label: "Repositories",
-    icon: (
-      <svg style={{ width: 16, height: 16, flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-      </svg>
-    ),
-  },
-  {
-    href: "/dashboard/metrics",
-    label: "Metrics",
-    icon: (
-      <svg style={{ width: 16, height: 16, flexShrink: 0 }} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-      </svg>
-    ),
-  },
+const navItems: { href: string; label: string; icon: IconName }[] = [
+  { href: "/dashboard", label: "Overview", icon: "home" },
+  { href: "/dashboard/reviews", label: "Reviews", icon: "reviews" },
+  { href: "/dashboard/repositories", label: "Repositories", icon: "folder" },
+  { href: "/dashboard/metrics", label: "Metrics", icon: "chart" },
 ];
+
+function decodeIdentity(token: string | null): { email: string | null; isGuest: boolean } {
+  if (!token) return { email: null, isGuest: false };
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1] ?? ""));
+    const email: string | undefined = payload?.email ?? payload?.sub;
+    const isGuest = Boolean(payload?.is_guest) || (email?.startsWith("guest_") ?? false);
+    return { email: email ?? null, isGuest };
+  } catch {
+    return { email: null, isGuest: false };
+  }
+}
 
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { token, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+
+  const { email, isGuest } = decodeIdentity(token);
+  const name = isGuest ? "Guest" : email ?? "Account";
+  const initial = (isGuest ? "G" : email?.[0] ?? "A").toUpperCase();
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  function handleLogout() {
+    logout();
+    router.push("/");
+  }
 
   return (
-    <aside className="flex h-screen w-[220px] min-w-[220px] flex-col border-r border-slate-800 bg-[#0d1526]">
-      <div className="flex h-14 min-h-14 items-center border-b border-slate-800 px-4">
-        <Logo href="/dashboard" size="md" />
+    <aside className="z-20 flex shrink-0 flex-col border-line bg-surface max-md:sticky max-md:top-0 max-md:border-b md:sticky md:top-0 md:h-screen md:w-[232px] md:gap-6 md:border-r md:px-3.5 md:py-5">
+      <div className="flex items-center justify-between max-md:px-4 max-md:py-3 md:px-2">
+        <Logo href="/dashboard" />
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="dashboard-nav"
+          aria-label={open ? "Close menu" : "Open menu"}
+          className="rounded-[10px] p-2 text-ink-2 transition-colors hover:bg-bg hover:text-ink md:hidden"
+        >
+          <Icon name={open ? "close" : "menu"} size={20} />
+        </button>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-0.5 p-2.5">
-        {navItems.map((item) => {
-          const isActive =
-            item.href === "/dashboard"
-              ? pathname === "/dashboard"
-              : pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-2.5 rounded-[7px] px-3 py-2 text-[13px] font-medium transition-colors duration-150",
-                isActive
-                  ? "bg-indigo-500/[0.13] text-indigo-400"
-                  : "text-slate-500 hover:bg-slate-800 hover:text-slate-300"
-              )}
-            >
-              {item.icon}
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <div
+        id="dashboard-nav"
+        className={cn(
+          "flex flex-1 flex-col gap-6 max-md:gap-3 max-md:px-3.5 max-md:pb-4",
+          open ? "max-md:flex" : "max-md:hidden"
+        )}
+      >
+        <nav aria-label="Dashboard" className="flex flex-col gap-0.5">
+          {navItems.map((item) => {
+            const isActive = item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-sm transition-colors duration-200",
+                  isActive ? "bg-accent-soft font-medium text-accent" : "text-ink-2 hover:bg-bg hover:text-ink"
+                )}
+              >
+                <Icon name={item.icon} size={18} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
 
-      <div className="border-t border-slate-800 p-2.5">
-        <div className="rounded-[7px] bg-slate-800/40 px-3 py-2">
-          <p className="text-[10px] font-medium uppercase tracking-[0.06em] text-slate-600">MCP Server</p>
-          <p className="mt-0.5 font-mono text-[11px] text-slate-700">python -m src.mcp_server</p>
+        <div className="mt-auto flex items-center gap-2.5 rounded-xl bg-bg p-3">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-line text-[13px] font-medium text-ink-2">
+            {initial}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium text-ink">{name}</p>
+            <p className="truncate text-xs text-ink-muted">{isGuest ? "Demo workspace" : "Personal workspace"}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Sign out"
+            title="Sign out"
+            className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-surface hover:text-ink"
+          >
+            <Icon name="logout" size={16} />
+          </button>
         </div>
       </div>
     </aside>

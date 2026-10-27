@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
+import { Icon } from "@/components/ui/icon";
 
 interface DialogProps {
   open: boolean;
@@ -27,26 +28,29 @@ export function Dialog({ open, onClose, title, children, className }: DialogProp
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/20 p-4 backdrop-blur-sm"
       onClick={(e) => {
         if (e.target === overlayRef.current) onClose();
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dialog-title"
         className={cn(
-          "w-full max-w-md rounded-xl border border-slate-700 bg-[#1e293b] p-6 shadow-xl",
+          "w-full max-w-md rounded-4xl border border-line bg-surface p-7",
           className
         )}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-100">{title}</h2>
+        <div className="mb-5 flex items-center justify-between gap-4">
+          <h2 id="dialog-title" className="text-xl font-medium tracking-[-0.015em] text-ink">{title}</h2>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+            aria-label="Close dialog"
+            className="rounded-[10px] p-1.5 text-ink-muted transition-colors hover:bg-bg hover:text-ink"
           >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <Icon name="close" size={18} />
           </button>
         </div>
         {children}

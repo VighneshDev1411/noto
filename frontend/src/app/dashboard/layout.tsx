@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { Sidebar } from "@/components/layout/sidebar";
-import { Footer } from "@/components/layout/footer";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { token, isLoading } = useAuth();
@@ -18,8 +17,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-700 border-t-indigo-500" />
+      <div className="flex h-screen items-center justify-center bg-bg">
+        <div role="status" aria-label="Loading" className="h-8 w-8 animate-spin rounded-full border-2 border-line border-t-accent" />
       </div>
     );
   }
@@ -27,12 +26,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (!token) return null;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-950">
+    <div className="flex min-h-screen bg-bg max-md:flex-col">
       <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
-        {children}
-        <Footer variant="compact" />
-      </div>
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

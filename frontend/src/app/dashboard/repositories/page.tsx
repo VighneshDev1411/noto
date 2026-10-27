@@ -5,6 +5,7 @@ import { DashboardNavbar } from "@/components/layout/dashboard-navbar";
 import { RepoTable } from "@/components/repositories/repo-table";
 import { AddRepoDialog } from "@/components/repositories/add-repo-dialog";
 import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/ui/icon";
 import { api } from "@/lib/api";
 import { LoadError } from "@/components/ui/load-error";
 import { errorMessage } from "@/lib/errors";
@@ -54,32 +55,20 @@ export default function RepositoriesPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-hidden">
-      <DashboardNavbar title="Repositories">
-        <Button size="sm" onClick={() => setDialogOpen(true)}>
-          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-          </svg>
-          Add Repository
+    <>
+      <DashboardNavbar title="Repositories" eyebrow="Dashboard">
+        <Button onClick={() => setDialogOpen(true)}>
+          <Icon name="plus" size={16} />
+          Add repository
         </Button>
       </DashboardNavbar>
 
-      <main className="flex-1 overflow-y-auto p-6">
-        {loadError && <LoadError message={loadError} onRetry={() => void fetchData()} className="mb-6" />}
-        <RepoTable
-          repos={repos}
-          metrics={metrics}
-          loading={loading}
-          onUpdated={handleUpdated}
-          onDeleted={handleDeleted}
-        />
+      <main className="flex w-full max-w-content flex-col gap-6 px-8 pt-7 pb-12 max-md:px-4">
+        {loadError && <LoadError message={loadError} onRetry={() => void fetchData()} />}
+        <RepoTable repos={repos} metrics={metrics} loading={loading} onUpdated={handleUpdated} onDeleted={handleDeleted} />
       </main>
 
-      <AddRepoDialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
-        onAdded={handleAdded}
-      />
-    </div>
+      <AddRepoDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onAdded={handleAdded} />
+    </>
   );
 }

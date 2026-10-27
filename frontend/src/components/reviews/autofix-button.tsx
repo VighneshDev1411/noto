@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Icon, Spinner } from "@/components/ui/icon";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useToast } from "@/components/ui/toast";
@@ -64,42 +65,22 @@ export function AutoFixButton({ reviewId }: AutoFixButtonProps) {
 
   if (state === "created" && fixUrl) {
     return (
-      <a
-        href={fixUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-2 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 transition-colors"
-      >
-        <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-        </svg>
-        Fix PR ({applied}/{total} applied)
+      <a href={fixUrl} target="_blank" rel="noopener noreferrer" className={buttonClasses("primary", "md")}>
+        <Icon name="arrowUpRight" size={16} />
+        View fix PR
+        <span className="font-mono text-xs opacity-80">
+          {applied}/{total}
+        </span>
       </a>
     );
   }
 
-  if (state === "pending" || state === "creating" || state === "loading") {
-    return (
-      <Button size="sm" variant="ghost" disabled className="text-xs">
-        <svg className="mr-1.5 h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
-          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" className="opacity-25" />
-          <path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" className="opacity-75" />
-        </svg>
-        {state === "creating" ? "Creating Fix PR..." : "Queued..."}
-      </Button>
-    );
-  }
+  const busy = state === "pending" || state === "creating" || state === "loading";
 
   return (
-    <div className="flex items-center gap-2">
-      <Button
-        size="sm"
-        variant={state === "failed" ? "ghost" : "primary"}
-        onClick={() => void handleCreate()}
-        className="text-xs"
-      >
-        {state === "failed" ? "Retry Auto-Fix" : "Generate Fix PR"}
-      </Button>
-    </div>
+    <Button onClick={() => void handleCreate()} disabled={busy}>
+      {busy ? <Spinner className="h-3.5 w-3.5" /> : <Icon name="bolt" size={16} />}
+      {state === "creating" ? "Creating fix PR…" : busy ? "Queued…" : state === "failed" ? "Retry auto-fix" : "Open auto-fix PR"}
+    </Button>
   );
 }

@@ -3,58 +3,34 @@ import { cn } from "@/lib/utils";
 
 interface LogoProps {
   href?: string | null;
-  size?: "sm" | "md" | "lg";
   showWordmark?: boolean;
   className?: string;
 }
 
-const markSizes = {
-  sm: "h-6 w-6",
-  md: "h-7 w-7",
-  lg: "h-9 w-9",
-};
-
-const iconSizes = {
-  sm: "h-3 w-3",
-  md: "h-3.5 w-3.5",
-  lg: "h-4.5 w-4.5",
-};
-
-const textSizes = {
-  sm: "text-sm",
-  md: "text-[15px]",
-  lg: "text-lg",
-};
-
-export function LogoMark({ size = "md", className }: { size?: "sm" | "md" | "lg"; className?: string }) {
+export function LogoMark({ className }: { className?: string }) {
   return (
     <span
-      className={cn(
-        "flex flex-shrink-0 items-center justify-center rounded-lg bg-indigo-600",
-        markSizes[size],
-        className,
-      )}
+      aria-hidden
+      className={cn("flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[9px] bg-accent text-white", className)}
     >
-      <svg className={cn("text-white", iconSizes[size])} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+      <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M6 18V6l12 12V6" />
       </svg>
     </span>
   );
 }
 
-export function Logo({ href = "/", size = "md", showWordmark = true, className }: LogoProps) {
+export function Logo({ href = "/", showWordmark = true, className }: LogoProps) {
   const content = (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <LogoMark size={size} />
-      {showWordmark && (
-        <span className={cn("font-semibold tracking-tight text-slate-100", textSizes[size])}>Noto</span>
-      )}
+      <LogoMark />
+      {showWordmark && <span className="text-[17px] font-semibold tracking-[-0.01em] text-ink">noto</span>}
     </span>
   );
 
   if (href === null) return content;
   return (
-    <Link href={href} className="inline-flex items-center transition-opacity hover:opacity-90">
+    <Link href={href} aria-label="noto home" className="inline-flex items-center rounded-[10px]">
       {content}
     </Link>
   );

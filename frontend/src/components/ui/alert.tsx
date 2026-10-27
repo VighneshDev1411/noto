@@ -3,10 +3,10 @@ import { cn } from "@/lib/utils";
 export type AlertVariant = "error" | "warning" | "success" | "info";
 
 const styles: Record<AlertVariant, { box: string; icon: string }> = {
-  error: { box: "border-red-500/25 bg-red-500/10 text-red-200", icon: "text-red-400" },
-  warning: { box: "border-amber-500/25 bg-amber-500/10 text-amber-200", icon: "text-amber-400" },
-  success: { box: "border-emerald-500/25 bg-emerald-500/10 text-emerald-200", icon: "text-emerald-400" },
-  info: { box: "border-indigo-500/25 bg-indigo-500/10 text-indigo-200", icon: "text-indigo-400" },
+  error: { box: "border-critical-bg bg-critical-bg text-critical-ink", icon: "text-critical-fg" },
+  warning: { box: "border-high-bg bg-high-bg text-high-ink", icon: "text-high-fg" },
+  success: { box: "border-success-bg bg-success-bg text-success-ink", icon: "text-success-fg" },
+  info: { box: "border-accent-soft bg-accent-soft text-accent-hover", icon: "text-accent" },
 };
 
 export function AlertIcon({ variant, className }: { variant: AlertVariant; className?: string }) {
@@ -75,13 +75,13 @@ export function Alert({ variant = "error", children, action, icon, className }: 
       role={variant === "error" ? "alert" : "status"}
       aria-live={variant === "error" ? "assertive" : "polite"}
       className={cn(
-        "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-[13px] leading-snug",
+        "flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm leading-snug",
         variant === "error" ? "motion-safe:animate-alert-error-in" : "motion-safe:animate-alert-in",
         style.box,
         className
       )}
     >
-      <span className={cn("mt-px", style.icon)}>{icon ?? <AlertIcon variant={variant} />}</span>
+      <span className={cn("mt-0.5 flex", style.icon)}>{icon ?? <AlertIcon variant={variant} />}</span>
       <div className="min-w-0 flex-1">{children}</div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

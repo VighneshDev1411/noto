@@ -3,13 +3,7 @@ import { HTMLAttributes } from "react";
 
 export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn(
-        "rounded-xl border border-slate-800 bg-slate-900/80",
-        className
-      )}
-      {...props}
-    >
+    <div className={cn("rounded-3xl border border-line bg-surface", className)} {...props}>
       {children}
     </div>
   );
@@ -17,7 +11,7 @@ export function Card({ className, children, ...props }: HTMLAttributes<HTMLDivEl
 
 export function CardHeader({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("border-b border-slate-800 px-6 py-4", className)} {...props}>
+    <div className={cn("flex flex-wrap items-center justify-between gap-3 px-6 pt-6 pb-4", className)} {...props}>
       {children}
     </div>
   );
@@ -25,7 +19,7 @@ export function CardHeader({ className, children, ...props }: HTMLAttributes<HTM
 
 export function CardContent({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("px-6 py-4", className)} {...props}>
+    <div className={cn("px-6 pb-6", className)} {...props}>
       {children}
     </div>
   );
@@ -33,7 +27,7 @@ export function CardContent({ className, children, ...props }: HTMLAttributes<HT
 
 export function CardTitle({ className, children, ...props }: HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={cn("text-sm font-semibold text-slate-400 uppercase tracking-wider", className)} {...props}>
+    <h3 className={cn("text-[17px] font-medium text-ink", className)} {...props}>
       {children}
     </h3>
   );

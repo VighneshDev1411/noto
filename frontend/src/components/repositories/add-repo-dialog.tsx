@@ -53,11 +53,11 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Add Repository">
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <Dialog open={open} onClose={onClose} title="Add repository">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Input
           id="owner"
-          label="GitHub Owner"
+          label="GitHub owner"
           placeholder="octocat"
           value={owner}
           onChange={(e) => {
@@ -69,7 +69,7 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
         />
         <Input
           id="repo"
-          label="Repository Name"
+          label="Repository name"
           placeholder="hello-world"
           value={repo}
           onChange={(e) => {
@@ -80,7 +80,7 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
           error={fields.github_repo}
         />
         {error && <Alert key={attempt}>{error}</Alert>}
-        <p className="text-xs text-slate-500">
+        <p className="text-[13px] text-ink-muted">
           A webhook will be automatically registered on this repository.
         </p>
         <div className="flex justify-end gap-3 pt-2">
@@ -88,7 +88,7 @@ export function AddRepoDialog({ open, onClose, onAdded }: AddRepoDialogProps) {
             Cancel
           </Button>
           <Button type="submit" disabled={loading}>
-            {loading ? "Adding…" : "Add Repository"}
+            {loading ? "Adding…" : "Add repository"}
           </Button>
         </div>
       </form>

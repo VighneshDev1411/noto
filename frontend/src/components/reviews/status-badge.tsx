@@ -9,5 +9,5 @@ const statusVariants: Record<string, "status_completed" | "status_failed" | "sta
 
 export function StatusBadge({ status }: { status: string }) {
   const variant = statusVariants[status] ?? "status_pending";
-  return <Badge variant={variant}>{status}</Badge>;
+  return <Badge variant={variant} className="capitalize">{status}</Badge>;
 }
