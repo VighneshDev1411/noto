@@ -37,6 +37,7 @@ async def apply_suggestion(
 
     if response.status_code >= 400:
         from src.services.github import GitHubAPIError
+
         raise GitHubAPIError(response.status_code, response.text)
 
     data = response.json()
@@ -67,6 +68,7 @@ async def apply_suggestion(
 
     if update_response.status_code >= 400:
         from src.services.github import GitHubAPIError
+
         raise GitHubAPIError(update_response.status_code, update_response.text)
 
     commit_sha: str = update_response.json()["commit"]["sha"]

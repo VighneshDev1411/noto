@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
-from opentelemetry.sdk.trace.export import SpanProcessor
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -62,10 +61,21 @@ class DBSpanProcessor(SpanProcessor):
                 "output_payload": {"preview": attrs["noto.output.preview"]} if "noto.output.preview" in attrs else None,
                 "status": status_value,
                 "error_message": error_message,
-                "attributes": {k: v for k, v in attrs.items() if k.startswith("noto.") and k not in {
-                    "noto.review_id", "noto.node", "noto.tokens.input", "noto.tokens.output",
-                    "noto.cost_usd", "noto.input.preview", "noto.output.preview",
-                }},
+                "attributes": {
+                    k: v
+                    for k, v in attrs.items()
+                    if k.startswith("noto.")
+                    and k
+                    not in {
+                        "noto.review_id",
+                        "noto.node",
+                        "noto.tokens.input",
+                        "noto.tokens.output",
+                        "noto.cost_usd",
+                        "noto.input.preview",
+                        "noto.output.preview",
+                    }
+                },
             }
         )
 

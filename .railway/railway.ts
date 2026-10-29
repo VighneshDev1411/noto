@@ -35,25 +35,7 @@ export default defineRailway(() => {
     },
   });
 
-  const web = service("web", {
-    source: github(REPO, { branch: "main", rootDirectory: "/frontend" }),
-    build: {
-      builder: "RAILPACK",
-      buildCommand: "npm run build",
-      watchPatterns: ["/frontend/**"],
-    },
-    deploy: {
-      startCommand: "npm run start",
-      healthcheckPath: "/",
-      healthcheckTimeout: 60,
-      restartPolicyMaxRetries: 3,
-    },
-    env: {
-      NEXT_PUBLIC_API_URL: preserve(),
-    },
-  });
-
   return project("noto", {
-    resources: [cache, api, web],
+    resources: [cache, api],
   });
 });

@@ -2,9 +2,9 @@ import re
 import uuid
 
 import structlog
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from sqlalchemy import select
 
 from src.models.autofix import AutoFixPR
 from src.models.repository import Repository
@@ -93,11 +93,7 @@ class AutoFixService:
             head_sha = pr.head_sha
             base_ref = pr.base_ref
 
-            result = await db.execute(
-                select(Review)
-                .options(selectinload(Review.comments))
-                .where(Review.id == review.id)
-            )
+            result = await db.execute(select(Review).options(selectinload(Review.comments)).where(Review.id == review.id))
             review_with_comments = result.scalar_one()
 
             by_file = self._collect_suggestions(review_with_comments.comments)

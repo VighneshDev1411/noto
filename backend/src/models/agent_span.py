@@ -10,9 +10,7 @@ from src.models.base import Base, TimestampMixin, UUIDMixin
 class AgentSpan(UUIDMixin, TimestampMixin, Base):
     __tablename__ = "agent_spans"
 
-    review_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("reviews.id", ondelete="CASCADE"), nullable=False
-    )
+    review_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("reviews.id", ondelete="CASCADE"), nullable=False)
     parent_span_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
     otel_span_id: Mapped[str] = mapped_column(String(32), nullable=False)
     otel_trace_id: Mapped[str] = mapped_column(String(32), nullable=False)

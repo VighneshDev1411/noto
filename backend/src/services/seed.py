@@ -4,9 +4,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.repository import Repository
-from src.models.review import Review, ReviewComment, ReviewJob
+from src.models.review import Review, ReviewComment, ReviewFeedback, ReviewJob
 from src.models.user import User
-
+from src.services.seed_fixtures import FEEDBACK_SIGNALS, SeedReview, build_raw_diff, build_spans
 
 DEMO_REPOS = [
     ("acme-corp", "payments-api"),
@@ -14,7 +14,8 @@ DEMO_REPOS = [
     ("acme-corp", "auth-service"),
 ]
 
-DEMO_REVIEWS: list[dict[str, object]] = [
+
+DEMO_REVIEWS: list[SeedReview] = [
     {
         "repo_idx": 0,
         "pr_number": 142,
@@ -33,7 +34,7 @@ DEMO_REVIEWS: list[dict[str, object]] = [
                 "line_number": 23,
                 "severity": "critical",
                 "category": "security",
-                "body": "**SQL Injection** — user-supplied `order_id` is interpolated directly into the query string via f-string. Use parameterized queries.\n\n```suggestion\ncursor.execute(\"SELECT * FROM payments WHERE order_id = %s\", (order_id,))\n```",
+                "body": '**SQL Injection** — user-supplied `order_id` is interpolated directly into the query string via f-string. Use parameterized queries.\n\n```suggestion\ncursor.execute("SELECT * FROM payments WHERE order_id = %s", (order_id,))\n```',
                 "confidence_score": 95,
             },
             {
@@ -41,7 +42,7 @@ DEMO_REVIEWS: list[dict[str, object]] = [
                 "line_number": 45,
                 "severity": "high",
                 "category": "error-handling",
-                "body": "**Bare `except` clause** — catches all exceptions including `KeyboardInterrupt` and `SystemExit`. This silently swallows Stripe API errors, making failed charges invisible.\n\n```suggestion\nexcept stripe.error.StripeError as e:\n    logger.error(\"charge_failed\", error=str(e))\n    return False\n```",
+                "body": '**Bare `except` clause** — catches all exceptions including `KeyboardInterrupt` and `SystemExit`. This silently swallows Stripe API errors, making failed charges invisible.\n\n```suggestion\nexcept stripe.error.StripeError as e:\n    logger.error("charge_failed", error=str(e))\n    return False\n```',
                 "confidence_score": 92,
             },
             {
@@ -277,14 +278,14 @@ async def seed_guest_data(db: AsyncSession, user: User) -> None:
         repos.append(repo)
     await db.flush()
 
+    seeded_comments: list[tuple[Review, ReviewComment]] = []
     for review_data in DEMO_REVIEWS:
-        repo = repos[review_data["repo_idx"]]  # type: ignore[index]
-        days_ago: int = review_data["days_ago"]  # type: ignore[assignment]
-        created_at = now - timedelta(days=days_ago, hours=3, minutes=17)
+        repo = repos[review_data["repo_idx"]]
+        created_at = now - timedelta(days=review_data["days_ago"], hours=3, minutes=17)
 
         job = ReviewJob(
             repository_id=repo.id,
-            pr_number=review_data["pr_number"],  # type: ignore[arg-type]
+            pr_number=review_data["pr_number"],
             pr_action="opened",
             status="completed",
             payload={"demo": True},
@@ -295,32 +296,70 @@ async def seed_guest_data(db: AsyncSession, user: User) -> None:
         review = Review(
             job_id=job.id,
             repository_id=repo.id,
-            pr_number=review_data["pr_number"],  # type: ignore[arg-type]
-            summary=review_data["summary"],  # type: ignore[arg-type]
-            status=review_data["status"],  # type: ignore[arg-type]
-            cost_usd=review_data["cost_usd"],  # type: ignore[arg-type]
-            input_tokens=review_data["input_tokens"],  # type: ignore[arg-type]
-            output_tokens=review_data["output_tokens"],  # type: ignore[arg-type]
-            duration_ms=review_data["duration_ms"],  # type: ignore[arg-type]
+            pr_number=review_data["pr_number"],
+            summary=review_data["summary"],
+            status=review_data["status"],
+            cost_usd=review_data["cost_usd"],
+            input_tokens=review_data["input_tokens"],
+            output_tokens=review_data["output_tokens"],
+            duration_ms=review_data["duration_ms"],
             head_sha=uuid.uuid4().hex[:40],
-            original_finding_count=review_data["original_finding_count"],  # type: ignore[arg-type]
-            filtered_finding_count=review_data["filtered_finding_count"],  # type: ignore[arg-type]
+            original_finding_count=review_data["original_finding_count"],
+            filtered_finding_count=review_data["filtered_finding_count"],
+            input_snapshot={
+                "pr_title": review_data["summary"].split(".")[0],
+                "pr_body": "",
+                "raw_diff": build_raw_diff(review_data["comments"]),
+            },
         )
         db.add(review)
         await db.flush()
 
-        review.created_at = created_at  # type: ignore[assignment]
+        review.created_at = created_at
 
-        for comment_data in review_data["comments"]:  # type: ignore[union-attr]
+        db.add_all(
+            build_spans(
+                review_id=review.id,
+                started_at=created_at,
+                duration_ms=review_data["duration_ms"],
+                input_tokens=review_data["input_tokens"],
+                output_tokens=review_data["output_tokens"],
+                cost_usd=review_data["cost_usd"],
+                finding_counts=(
+                    review_data["original_finding_count"],
+                    review_data["filtered_finding_count"],
+                ),
+            )
+        )
+
+        for comment_data in review_data["comments"]:
             comment = ReviewComment(
                 review_id=review.id,
-                file_path=comment_data["file_path"],  # type: ignore[index]
-                line_number=comment_data["line_number"],  # type: ignore[index]
-                body=comment_data["body"],  # type: ignore[index]
-                severity=comment_data["severity"],  # type: ignore[index]
-                category=comment_data["category"],  # type: ignore[index]
-                confidence_score=comment_data["confidence_score"],  # type: ignore[index]
+                file_path=comment_data["file_path"],
+                line_number=comment_data["line_number"],
+                body=comment_data["body"],
+                severity=comment_data["severity"],
+                category=comment_data["category"],
+                confidence_score=comment_data["confidence_score"],
             )
             db.add(comment)
+            seeded_comments.append((review, comment))
+
+    await db.flush()
+
+    for index, (signal, (review, comment)) in enumerate(
+        zip(FEEDBACK_SIGNALS, seeded_comments[len(DEMO_REVIEWS[0]["comments"]) :], strict=False)
+    ):
+        feedback = ReviewFeedback(
+            review_comment_id=comment.id,
+            review_id=review.id,
+            repository_id=review.repository_id,
+            github_comment_id=0,
+            signal=signal,
+            feedback_text=None,
+            developer_login="demo-engineer",
+            created_at=now - timedelta(days=index * 1.6, hours=2),
+        )
+        db.add(feedback)
 
     await db.flush()

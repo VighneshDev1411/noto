@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, Numeric, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -39,7 +40,7 @@ class Review(UUIDMixin, TimestampMixin, Base):
     head_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
     original_finding_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     filtered_finding_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    input_snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    input_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     job: Mapped["ReviewJob"] = relationship(back_populates="reviews")
     repository: Mapped["Repository"] = relationship(back_populates="reviews")  # type: ignore[name-defined]  # noqa: F821

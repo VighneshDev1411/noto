@@ -243,10 +243,7 @@ class ReviewerService:
                 for c in prev.comments:
                     existing_keys.add((c.file_path, c.line_number, c.category))
             before = len(all_findings)
-            all_findings = [
-                f for f in all_findings
-                if (f.file_path, f.line_number, f.category) not in existing_keys
-            ]
+            all_findings = [f for f in all_findings if (f.file_path, f.line_number, f.category) not in existing_keys]
             deduped = before - len(all_findings)
             if deduped:
                 log.info("incremental_dedup", removed=deduped, remaining=len(all_findings))

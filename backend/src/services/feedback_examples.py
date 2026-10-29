@@ -1,9 +1,10 @@
 import uuid
 
 import structlog
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.repository import Repository
 from src.models.review import ReviewComment, ReviewFeedback
 from src.schemas.accuracy import (
     AccuracyMetrics,
@@ -99,12 +100,15 @@ class FeedbackExampleService:
         db: AsyncSession,
         repository_id: uuid.UUID | None = None,
         days: int = 90,
+        owner_id: uuid.UUID | None = None,
     ) -> AccuracyMetrics:
-        repo_filter = (
-            ReviewFeedback.repository_id == repository_id
-            if repository_id
-            else text("1=1")
-        )
+        repo_filter: ColumnElement[bool]
+        if repository_id:
+            repo_filter = ReviewFeedback.repository_id == repository_id
+        elif owner_id:
+            repo_filter = ReviewFeedback.repository_id.in_(select(Repository.id).where(Repository.user_id == owner_id))
+        else:
+            repo_filter = true()
         date_filter = ReviewFeedback.created_at >= func.now() - text(f"interval '{days} days'")
 
         signal_result = await db.execute(
@@ -137,10 +141,8 @@ class FeedbackExampleService:
         )
 
         cat_data: dict[str, dict[str, int]] = {}
-        for row in cat_result.all():
-            if row.category not in cat_data:
-                cat_data[row.category] = {}
-            cat_data[row.category][row.signal] = row.cnt
+        for cat_row in cat_result.all():
+            cat_data.setdefault(cat_row.category, {})[cat_row.signal] = cat_row.cnt
 
         by_category = []
         for cat, signals in sorted(cat_data.items()):

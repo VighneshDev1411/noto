@@ -25,9 +25,7 @@ class EventSubscriber:
     def __init__(self, redis_url: str) -> None:
         self._redis = Redis.from_url(redis_url)
 
-    async def subscribe(
-        self, user_id: str, heartbeat_seconds: float = 15.0
-    ) -> AsyncIterator[dict[str, Any] | None]:
+    async def subscribe(self, user_id: str, heartbeat_seconds: float = 15.0) -> AsyncIterator[dict[str, Any] | None]:
         channel = f"user:{user_id}:events"
         pubsub = self._redis.pubsub()
         await pubsub.subscribe(channel)

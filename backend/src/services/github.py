@@ -237,13 +237,13 @@ class GitHubService:
         )
         data = response.json()
         import base64
+
         content = base64.b64decode(data["content"]).decode("utf-8")
         return content, data["sha"]
 
-    async def update_file(
-        self, owner: str, repo: str, path: str, content: str, file_sha: str, branch: str, message: str
-    ) -> str:
+    async def update_file(self, owner: str, repo: str, path: str, content: str, file_sha: str, branch: str, message: str) -> str:
         import base64
+
         encoded = base64.b64encode(content.encode("utf-8")).decode("ascii")
         response = await self._request(
             "PUT",
@@ -260,9 +260,7 @@ class GitHubService:
         logger.info("file_updated", path=path, commit=commit_sha[:8])
         return commit_sha
 
-    async def create_pull_request(
-        self, owner: str, repo: str, title: str, body: str, head: str, base: str
-    ) -> tuple[int, str]:
+    async def create_pull_request(self, owner: str, repo: str, title: str, body: str, head: str, base: str) -> tuple[int, str]:
         response = await self._request(
             "POST",
             f"/repos/{owner}/{repo}/pulls",

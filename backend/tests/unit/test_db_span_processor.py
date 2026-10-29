@@ -22,13 +22,12 @@ async def test_record_run_captures_node_span() -> None:
     init_tracing()
     review_id = uuid.uuid4()
 
-    async with record_run() as spans:
-        async with node_span("planner", review_id=review_id) as span:
-            span.set_attribute("noto.tokens.input", 42)
-            span.set_attribute("noto.tokens.output", 17)
-            span.set_attribute("noto.cost_usd", 0.0123)
-            span.set_attribute("noto.input.preview", "diff snippet")
-            span.set_attribute("noto.output.preview", "domains=[bug]")
+    async with record_run() as spans, node_span("planner", review_id=review_id) as span:
+        span.set_attribute("noto.tokens.input", 42)
+        span.set_attribute("noto.tokens.output", 17)
+        span.set_attribute("noto.cost_usd", 0.0123)
+        span.set_attribute("noto.input.preview", "diff snippet")
+        span.set_attribute("noto.output.preview", "domains=[bug]")
 
     assert len(spans) == 1
     s = spans[0]
@@ -82,5 +81,8 @@ async def test_record_run_parallel_specialists_all_captured() -> None:
         await asyncio.gather(*(run(d) for d in ("security", "bug", "style", "performance")))
 
     assert {s["node_name"] for s in spans} == {
-        "security_specialist", "bug_specialist", "style_specialist", "performance_specialist"
+        "security_specialist",
+        "bug_specialist",
+        "style_specialist",
+        "performance_specialist",
     }
