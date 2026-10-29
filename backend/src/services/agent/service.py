@@ -34,6 +34,7 @@ class AgentService:
     def _get_feedback_service(self) -> FeedbackExampleService:
         if self._feedback_examples is None:
             from src.services.feedback_examples import FeedbackExampleService
+
             self._feedback_examples = FeedbackExampleService()
         return self._feedback_examples
 

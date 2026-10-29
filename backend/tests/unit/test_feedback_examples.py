@@ -29,9 +29,11 @@ class TestGetFewShotExamples:
         repo_id = uuid.uuid4()
 
         mock_result = MagicMock()
-        mock_result.all = MagicMock(return_value=[
-            _make_few_shot_row("auth.py", "critical", "security", "SQL injection via f-string"),
-        ])
+        mock_result.all = MagicMock(
+            return_value=[
+                _make_few_shot_row("auth.py", "critical", "security", "SQL injection via f-string"),
+            ]
+        )
         db = MagicMock()
         db.execute = AsyncMock(return_value=mock_result)
 
@@ -53,9 +55,11 @@ class TestGetFewShotExamples:
 
         long_body = "x" * 1000
         mock_result = MagicMock()
-        mock_result.all = MagicMock(return_value=[
-            _make_few_shot_row("x.py", "high", "bug", long_body),
-        ])
+        mock_result.all = MagicMock(
+            return_value=[
+                _make_few_shot_row("x.py", "high", "bug", long_body),
+            ]
+        )
         db = MagicMock()
         db.execute = AsyncMock(return_value=mock_result)
 
@@ -68,9 +72,11 @@ class TestGetNegativeExamples:
         svc = FeedbackExampleService()
 
         mock_result = MagicMock()
-        mock_result.all = MagicMock(return_value=[
-            _make_negative_row("utils.py", "Flagged unused import but it's a type annotation", "style"),
-        ])
+        mock_result.all = MagicMock(
+            return_value=[
+                _make_negative_row("utils.py", "Flagged unused import but it's a type annotation", "style"),
+            ]
+        )
         db = MagicMock()
         db.execute = AsyncMock(return_value=mock_result)
 
@@ -105,9 +111,7 @@ class TestComputeAccuracyMetrics:
             elif call_count == 2:
                 row = MagicMock(category="security", signal="accepted", cnt=4)
                 result.all = MagicMock(return_value=[row])
-            elif call_count == 3:
-                result.all = MagicMock(return_value=[])
-            elif call_count == 4:
+            elif call_count == 3 or call_count == 4:
                 result.all = MagicMock(return_value=[])
             return result
 

@@ -68,9 +68,9 @@ GitHub Webhook
 
 ```bash
 # 1. Clone and configure
-git clone https://github.com/your-org/noto.git
+git clone https://github.com/VighneshDev1411/noto.git
 cd noto
-cp backend/.env.example backend/.env   # fill in ANTHROPIC_API_KEY, GITHUB_TOKEN
+cp .env.example .env   # fill in ANTHROPIC_API_KEY, GITHUB_TOKEN
 
 # 2. Start everything with one command
 chmod +x start.sh && ./start.sh
@@ -158,12 +158,11 @@ CI runs automatically on every push via GitHub Actions (`.github/workflows/ci.ym
 
 | Platform | Service |
 |---|---|
-| **Neon** | PostgreSQL (serverless, free tier) |
-| **Upstash** | Redis (serverless, free tier) |
-| **Render** | API + Worker (render.yaml Blueprint) |
+| **Neon** | PostgreSQL + pgvector (serverless) |
+| **Railway** | API with embedded arq worker, and Redis |
 | **Vercel** | Next.js frontend |
 
-See `render.yaml` for the Render Blueprint configuration.
+Railway infrastructure is defined as code in `.railway/railway.ts`; Vercel deploys `frontend/` from `main`.
 
 ---
 
@@ -192,7 +191,7 @@ noto/
 │   ├── src/app/             # Next.js App Router pages
 │   └── src/components/      # React components
 ├── .github/workflows/ci.yml # GitHub Actions CI
-├── render.yaml              # Render deployment blueprint
+├── .railway/railway.ts      # Railway infrastructure as code
 ├── docker-compose.yml       # Local development infrastructure
 └── start.sh                 # One-command local startup
 ```

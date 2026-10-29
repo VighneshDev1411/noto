@@ -23,7 +23,7 @@ dependencies = [
     "email-validator>=2.2.0",
     "langgraph>=0.2.0",
     "voyageai>=0.3.2",
-    "mcp>=1.0.0",
+    "mcp>=1.0.0,<2",
     "opentelemetry-api>=1.27.0",
     "opentelemetry-sdk>=1.27.0",
 ]
@@ -66,11 +66,18 @@ ignore = [
 "src/services/reviewer.py" = ["E501"]
 "src/services/feedback_handler.py" = ["E501"]
 "src/mcp_server.py" = ["E501"]
+"src/services/seed.py" = ["E501"]
+"src/services/seed_fixtures.py" = ["E501"]
+"src/services/email.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pgvector.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

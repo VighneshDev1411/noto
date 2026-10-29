@@ -23,9 +23,7 @@ async def get_overview(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, object]:
-    repo_ids_result = await db.execute(
-        select(Repository.id).where(Repository.user_id == current_user.id)
-    )
+    repo_ids_result = await db.execute(select(Repository.id).where(Repository.user_id == current_user.id))
     repo_ids = [r for (r,) in repo_ids_result.all()]
 
     if not repo_ids:
@@ -48,17 +46,13 @@ async def get_overview(
 
     findings_result = await db.execute(
         select(func.count(ReviewComment.id)).where(
-            ReviewComment.review_id.in_(
-                select(Review.id).where(Review.repository_id.in_(repo_ids))
-            )
+            ReviewComment.review_id.in_(select(Review.id).where(Review.repository_id.in_(repo_ids)))
         )
     )
     total_findings = findings_result.scalar() or 0
 
     status_result = await db.execute(
-        select(Review.status, func.count(Review.id)).where(
-            Review.repository_id.in_(repo_ids)
-        ).group_by(Review.status)
+        select(Review.status, func.count(Review.id)).where(Review.repository_id.in_(repo_ids)).group_by(Review.status)
     )
     status_breakdown = {s: c for s, c in status_result.all()}
 
@@ -77,9 +71,7 @@ async def get_trends(
     current_user: User = Depends(get_current_user),
     days: int = 30,
 ) -> dict[str, object]:
-    repo_ids_result = await db.execute(
-        select(Repository.id).where(Repository.user_id == current_user.id)
-    )
+    repo_ids_result = await db.execute(select(Repository.id).where(Repository.user_id == current_user.id))
     repo_ids = [r for (r,) in repo_ids_result.all()]
 
     since = date.today() - timedelta(days=days)
@@ -118,14 +110,8 @@ async def get_trends(
     findings_rows = findings_result.all()
 
     return {
-        "reviews_per_day": [
-            {"date": str(row.day), "count": row.count, "cost": float(row.cost)}
-            for row in reviews_rows
-        ],
-        "findings_per_day": [
-            {"date": str(row.day), "count": row.count}
-            for row in findings_rows
-        ],
+        "reviews_per_day": [{"date": str(row.day), "count": row.count, "cost": float(row.cost)} for row in reviews_rows],
+        "findings_per_day": [{"date": str(row.day), "count": row.count} for row in findings_rows],
     }
 
 
@@ -134,9 +120,7 @@ async def get_repository_metrics(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[dict[str, object]]:
-    repo_result = await db.execute(
-        select(Repository).where(Repository.user_id == current_user.id)
-    )
+    repo_result = await db.execute(select(Repository).where(Repository.user_id == current_user.id))
     repos = repo_result.scalars().all()
 
     if not repos:
@@ -170,15 +154,17 @@ async def get_repository_metrics(
     result = []
     for repo in repos:
         agg = agg_map.get(repo.id)
-        result.append({
-            "repository_id": str(repo.id),
-            "github_owner": repo.github_owner,
-            "github_repo": repo.github_repo,
-            "review_count": agg.review_count if agg else 0,
-            "avg_cost_usd": float(agg.avg_cost) if agg and agg.avg_cost else None,
-            "total_findings": findings_map.get(repo.id, 0),
-            "last_review_at": str(agg.last_review_at) if agg and agg.last_review_at else None,
-        })
+        result.append(
+            {
+                "repository_id": str(repo.id),
+                "github_owner": repo.github_owner,
+                "github_repo": repo.github_repo,
+                "review_count": agg.review_count if agg else 0,
+                "avg_cost_usd": float(agg.avg_cost) if agg and agg.avg_cost else None,
+                "total_findings": findings_map.get(repo.id, 0),
+                "last_review_at": str(agg.last_review_at) if agg and agg.last_review_at else None,
+            }
+        )
 
     return result
 
@@ -188,9 +174,7 @@ async def get_feedback_stats(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, object]:
-    repo_ids_result = await db.execute(
-        select(Repository.id).where(Repository.user_id == current_user.id)
-    )
+    repo_ids_result = await db.execute(select(Repository.id).where(Repository.user_id == current_user.id))
     repo_ids = [r for (r,) in repo_ids_result.all()]
 
     if not repo_ids:
@@ -239,4 +223,4 @@ async def get_accuracy(
             repository_id = None
 
     svc = FeedbackExampleService()
-    return await svc.compute_accuracy_metrics(db=db, repository_id=repository_id, days=days)
+    return await svc.compute_accuracy_metrics(db=db, repository_id=repository_id, days=days, owner_id=current_user.id)

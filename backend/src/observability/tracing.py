@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
-from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
-from opentelemetry.sdk.trace.export import SpanProcessor
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -24,6 +23,10 @@ _PAYLOAD_TRIM = 4000
 _initialized = False
 
 _active_recorder: ContextVar[list[dict[str, Any]] | None] = ContextVar("noto_span_recorder", default=None)
+
+
+def _number(value: object) -> float:
+    return float(value) if isinstance(value, int | float) else 0.0
 
 
 class DBSpanProcessor(SpanProcessor):
@@ -41,6 +44,8 @@ class DBSpanProcessor(SpanProcessor):
         end_ns = span.end_time or start_ns
         duration_ms = max(0, int((end_ns - start_ns) / 1_000_000))
         ctx = span.get_span_context()
+        if ctx is None:
+            return
         status_code = span.status.status_code
         status_value = "error" if status_code.name == "ERROR" else "ok"
         error_message = span.status.description if status_value == "error" else None
@@ -55,17 +60,28 @@ class DBSpanProcessor(SpanProcessor):
                 "node_name": str(attrs.get("noto.node")),
                 "started_at": datetime.fromtimestamp(start_ns / 1_000_000_000, tz=UTC),
                 "duration_ms": duration_ms,
-                "input_tokens": int(attrs.get("noto.tokens.input", 0)),
-                "output_tokens": int(attrs.get("noto.tokens.output", 0)),
-                "cost_usd": float(attrs.get("noto.cost_usd", 0.0)),
+                "input_tokens": int(_number(attrs.get("noto.tokens.input"))),
+                "output_tokens": int(_number(attrs.get("noto.tokens.output"))),
+                "cost_usd": _number(attrs.get("noto.cost_usd")),
                 "input_payload": {"preview": attrs["noto.input.preview"]} if "noto.input.preview" in attrs else None,
                 "output_payload": {"preview": attrs["noto.output.preview"]} if "noto.output.preview" in attrs else None,
                 "status": status_value,
                 "error_message": error_message,
-                "attributes": {k: v for k, v in attrs.items() if k.startswith("noto.") and k not in {
-                    "noto.review_id", "noto.node", "noto.tokens.input", "noto.tokens.output",
-                    "noto.cost_usd", "noto.input.preview", "noto.output.preview",
-                }},
+                "attributes": {
+                    k: v
+                    for k, v in attrs.items()
+                    if k.startswith("noto.")
+                    and k
+                    not in {
+                        "noto.review_id",
+                        "noto.node",
+                        "noto.tokens.input",
+                        "noto.tokens.output",
+                        "noto.cost_usd",
+                        "noto.input.preview",
+                        "noto.output.preview",
+                    }
+                },
             }
         )
 

@@ -27,7 +27,7 @@ from src.models.review import Review, ReviewComment
 app: Server = Server("code-review-agent")
 
 
-@app.list_tools()  # type: ignore[misc,no-untyped-call]
+@app.list_tools()  # type: ignore[untyped-decorator,no-untyped-call]
 async def list_tools() -> list[types.Tool]:
     return [
         types.Tool(
@@ -92,7 +92,7 @@ async def list_tools() -> list[types.Tool]:
     ]
 
 
-@app.call_tool()  # type: ignore[misc]
+@app.call_tool()  # type: ignore[untyped-decorator]
 async def call_tool(name: str, arguments: dict[str, Any]) -> list[types.TextContent]:
     async with async_session_factory() as db:
         if name == "list_repositories":

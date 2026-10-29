@@ -1,6 +1,7 @@
 import asyncio
+import signal
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 import structlog
 from arq import create_pool
@@ -47,12 +48,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
     if worker is not None:
-        worker.handle_sig(0)
+        worker.handle_sig(signal.SIGTERM)
         if worker_task is not None:
-            try:
+            with suppress(Exception):
                 await asyncio.wait_for(worker_task, timeout=10)
-            except (asyncio.TimeoutError, Exception):
-                pass
         await worker.close()
         logger.info("embedded_worker_stopped")
 

@@ -26,6 +26,21 @@ from src.utils.diff_parser import parse_diff
 router = APIRouter()
 
 
+async def _get_owned_review(db: AsyncSession, review_id: uuid.UUID, user: User, with_comments: bool = False) -> Review:
+    query = (
+        select(Review)
+        .join(Repository, Repository.id == Review.repository_id)
+        .where(Review.id == review_id, Repository.user_id == user.id)
+    )
+    if with_comments:
+        query = query.options(selectinload(Review.comments))
+    result = await db.execute(query)
+    review = result.scalar_one_or_none()
+    if review is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    return review
+
+
 @router.get("/reviews", response_model=list[ReviewResponse])
 async def list_reviews(
     db: AsyncSession = Depends(get_db),
@@ -33,9 +48,7 @@ async def list_reviews(
     limit: int = 20,
     offset: int = 0,
 ) -> list[ReviewResponse]:
-    repo_ids_result = await db.execute(
-        select(Repository.id).where(Repository.user_id == current_user.id)
-    )
+    repo_ids_result = await db.execute(select(Repository.id).where(Repository.user_id == current_user.id))
     repo_ids = [r for (r,) in repo_ids_result.all()]
 
     if not repo_ids:
@@ -59,10 +72,7 @@ async def get_review(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ReviewResponse:
-    result = await db.execute(select(Review).options(selectinload(Review.comments)).where(Review.id == review_id))
-    review = result.scalar_one_or_none()
-    if review is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    review = await _get_owned_review(db, review_id, current_user, with_comments=True)
     return ReviewResponse.model_validate(review)
 
 
@@ -72,10 +82,7 @@ async def get_review_trace(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> TraceResponse:
-    review_result = await db.execute(select(Review).where(Review.id == review_id))
-    review = review_result.scalar_one_or_none()
-    if review is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    review = await _get_owned_review(db, review_id, current_user)
 
     spans_result = await db.execute(
         select(AgentSpan).where(AgentSpan.review_id == review_id).order_by(AgentSpan.started_at.asc())
@@ -103,25 +110,24 @@ async def get_review_diff(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, object]:
-    result = await db.execute(
-        select(Review).options(selectinload(Review.comments)).where(Review.id == review_id)
-    )
-    review = result.scalar_one_or_none()
-    if review is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    review = await _get_owned_review(db, review_id, current_user, with_comments=True)
 
     repo_result = await db.execute(select(Repository).where(Repository.id == review.repository_id))
-    repository = repo_result.scalar_one_or_none()
-    if repository is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Repository not found")
+    repository = repo_result.scalar_one()
 
-    github = GitHubService()
-    try:
-        raw_diff = await github.get_pull_request_diff(
-            repository.github_owner, repository.github_repo, review.pr_number
-        )
-    finally:
-        await github.close()
+    snapshot = review.input_snapshot or {}
+    raw_diff = snapshot.get("raw_diff")
+    if not isinstance(raw_diff, str):
+        github = GitHubService()
+        try:
+            raw_diff = await github.get_pull_request_diff(repository.github_owner, repository.github_repo, review.pr_number)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Couldn't load this pull request's diff from GitHub.",
+            ) from exc
+        finally:
+            await github.close()
 
     diff_files = parse_diff(raw_diff)
 
@@ -136,23 +142,29 @@ async def get_review_diff(
         for hunk in df.hunks:
             lines = []
             for line in hunk.lines:
-                lines.append({
-                    "type": line.type.value,
-                    "content": line.content,
-                    "old_line": line.old_line_number,
-                    "new_line": line.new_line_number,
-                })
-            hunks.append({
-                "old_start": hunk.old_start,
-                "new_start": hunk.new_start,
-                "lines": lines,
-            })
-        files.append({
-            "path": df.path,
-            "status": df.status.value,
-            "hunks": hunks,
-            "findings": comments_by_path.get(df.path, []),
-        })
+                lines.append(
+                    {
+                        "type": line.type.value,
+                        "content": line.content,
+                        "old_line": line.old_line_number,
+                        "new_line": line.new_line_number,
+                    }
+                )
+            hunks.append(
+                {
+                    "old_start": hunk.old_start,
+                    "new_start": hunk.new_start,
+                    "lines": lines,
+                }
+            )
+        files.append(
+            {
+                "path": df.path,
+                "status": df.status.value,
+                "hunks": hunks,
+                "findings": comments_by_path.get(df.path, []),
+            }
+        )
 
     return {"files": files}
 
@@ -164,9 +176,7 @@ async def apply_fix(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str]:
-    result = await db.execute(
-        select(ReviewComment).where(ReviewComment.id == comment_id, ReviewComment.review_id == review_id)
-    )
+    result = await db.execute(select(ReviewComment).where(ReviewComment.id == comment_id, ReviewComment.review_id == review_id))
     comment = result.scalar_one_or_none()
     if comment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
@@ -175,21 +185,14 @@ async def apply_fix(
     if suggestion is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No suggestion found in comment")
 
-    review_result = await db.execute(select(Review).where(Review.id == review_id))
-    review = review_result.scalar_one_or_none()
-    if review is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    review = await _get_owned_review(db, review_id, current_user)
 
     repo_result = await db.execute(select(Repository).where(Repository.id == review.repository_id))
-    repository = repo_result.scalar_one_or_none()
-    if repository is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Repository not found")
+    repository = repo_result.scalar_one()
 
     github = GitHubService()
     try:
-        pr = await github.get_pull_request(
-            repository.github_owner, repository.github_repo, review.pr_number
-        )
+        pr = await github.get_pull_request(repository.github_owner, repository.github_repo, review.pr_number)
         commit_sha = await apply_suggestion(
             github=github,
             owner=repository.github_owner,
@@ -244,9 +247,10 @@ async def create_autofix(
     await db.commit()
 
     from src.workers.settings import parse_redis_url
+
     redis = await create_pool(parse_redis_url(settings.REDIS_URL))
     await redis.enqueue_job("create_autofix_pr", str(autofix.id))
-    await redis.close()  # type: ignore[union-attr]
+    await redis.close()
 
     return AutoFixResponse.model_validate(autofix)
 
@@ -263,9 +267,7 @@ async def replay_review(
     from src.services.agent.service import AgentService
     from src.services.rag import RAGService
 
-    result = await db.execute(
-        select(Review).options(selectinload(Review.comments)).where(Review.id == review_id)
-    )
+    result = await db.execute(select(Review).options(selectinload(Review.comments)).where(Review.id == review_id))
     original = result.scalar_one_or_none()
     if original is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
@@ -372,37 +374,43 @@ async def replay_review(
                 continue
             matched_old.add(oi)
             matched_new.add(ni)
-            changes.append(FindingChange(
-                status="kept",
-                file_path=old.file_path,
-                line_number=old.line_number,
-                severity=old.severity,
-                category=old.category,
-                body=old.body,
-            ))
+            changes.append(
+                FindingChange(
+                    status="kept",
+                    file_path=old.file_path,
+                    line_number=old.line_number,
+                    severity=old.severity,
+                    category=old.category,
+                    body=old.body,
+                )
+            )
             break
 
     for oi, old in enumerate(old_findings):
         if oi not in matched_old:
-            changes.append(FindingChange(
-                status="dropped",
-                file_path=old.file_path,
-                line_number=old.line_number,
-                severity=old.severity,
-                category=old.category,
-                body=old.body,
-            ))
+            changes.append(
+                FindingChange(
+                    status="dropped",
+                    file_path=old.file_path,
+                    line_number=old.line_number,
+                    severity=old.severity,
+                    category=old.category,
+                    body=old.body,
+                )
+            )
 
     for ni, new in enumerate(new_findings):
         if ni not in matched_new:
-            changes.append(FindingChange(
-                status="added",
-                file_path=new.file_path,
-                line_number=new.line_number,
-                severity=new.severity,
-                category=new.category,
-                body=new.body,
-            ))
+            changes.append(
+                FindingChange(
+                    status="added",
+                    file_path=new.file_path,
+                    line_number=new.line_number,
+                    severity=new.severity,
+                    category=new.category,
+                    body=new.body,
+                )
+            )
 
     kept = sum(1 for c in changes if c.status == "kept")
     added = sum(1 for c in changes if c.status == "added")
@@ -437,17 +445,12 @@ async def submit_feedback(
     if body.signal not in valid_signals:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid signal")
 
-    result = await db.execute(
-        select(ReviewComment).where(ReviewComment.id == comment_id, ReviewComment.review_id == review_id)
-    )
+    result = await db.execute(select(ReviewComment).where(ReviewComment.id == comment_id, ReviewComment.review_id == review_id))
     comment = result.scalar_one_or_none()
     if comment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Comment not found")
 
-    review_result = await db.execute(select(Review).where(Review.id == review_id))
-    review = review_result.scalar_one_or_none()
-    if review is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Review not found")
+    review = await _get_owned_review(db, review_id, current_user)
 
     existing = await db.execute(
         select(ReviewFeedback).where(
@@ -466,7 +469,7 @@ async def submit_feedback(
             github_comment_id=0,
             signal=body.signal,
             feedback_text=None,
-            developer_login=current_user.email,
+            developer_login=current_user.email or "guest",
         )
     )
     await db.commit()
@@ -478,11 +481,9 @@ async def get_autofix_status(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> AutoFixStatusResponse:
+    await _get_owned_review(db, review_id, current_user)
     result = await db.execute(
-        select(AutoFixPR)
-        .where(AutoFixPR.review_id == review_id)
-        .order_by(AutoFixPR.created_at.desc())
-        .limit(1)
+        select(AutoFixPR).where(AutoFixPR.review_id == review_id).order_by(AutoFixPR.created_at.desc()).limit(1)
     )
     autofix = result.scalar_one_or_none()
     if autofix is None:

@@ -1,7 +1,5 @@
 from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
 from src.services.auth import (
     create_access_token,
     decode_access_token,
